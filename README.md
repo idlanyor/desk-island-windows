@@ -4,6 +4,33 @@ A Dynamic Island–style status panel and Spotlight-style launcher for Windows, 
 
 The island hides above the top edge of the screen and drops down when you rest the mouse at the top centre. It peeks briefly on its own for notifications, prayer reminders, new songs and volume changes.
 
+<p align="center">
+  <img src="docs/screenshots/panel.png" width="700" alt="Desk Island panel: clock, weather, system meters, calendar with holidays, now playing, prayer times, clipboard history and shortcuts">
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/peek.png" width="380" alt="A notification peeking from the top of the screen">
+</p>
+
+## Screenshots
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/calendar.png" alt="Month view with the day-detail card for 25 December"></td>
+    <td width="50%"><img src="docs/screenshots/launcher-calc.png" alt="Launcher calculating 15% of 250000"><br><br><img src="docs/screenshots/launcher.png" alt="Launcher finding the Wi-Fi settings command"></td>
+  </tr>
+  <tr>
+    <td align="center">Calendar: national holidays and a day-detail card</td>
+    <td align="center"><code>Alt + Space</code> launcher: calculator, commands, apps, files, web</td>
+  </tr>
+  <tr>
+    <td colspan="2"><img src="docs/screenshots/settings.png" alt="Settings window, appearance tab with accent colours and island backgrounds"></td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center">Settings: location, prayer method, calendars, panel modules, theme</td>
+  </tr>
+</table>
+
 ## Features
 
 **Panel**
@@ -40,6 +67,8 @@ npm run build   # release build + NSIS installer in src-tauri/target/release/bun
 ```
 
 Note: the debug executable in `src-tauri/target/debug/` only works while `npm run dev` is running (it loads the UI from the dev server). Use the installer for everyday use.
+
+**Demo mode** — for screenshots, start with the environment variable `DESK_ISLAND_DEMO=1` (PowerShell: `$env:DESK_ISLAND_DEMO = "1"; npm run dev`). The island then shows sample music, notifications, clipboard entries and network status instead of your own, skips your personal calendars, and the settings window's "Tampilkan island" button pops a sample notification.
 
 ## Where things are stored
 

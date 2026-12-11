@@ -150,6 +150,23 @@ pub async fn open_settings(app: AppHandle) -> Result<(), String> {
     show_settings_window(&app).map_err(|e| e.to_string())
 }
 
+/// Demo mode (env `DESK_ISLAND_DEMO=1`): the island shows sample data instead of the user's
+/// notifications, clipboard, media and network — used for README screenshots.
+#[tauri::command]
+pub fn is_demo() -> bool {
+    std::env::var("DESK_ISLAND_DEMO").is_ok_and(|v| v == "1")
+}
+
+/// Demo mode only: records the island's current size (logical px) to
+/// `%TEMP%\desk-island-demo.json`, so screenshot tooling can crop exactly to it.
+#[tauri::command]
+pub fn demo_island_size(w: f64, h: f64) {
+    if is_demo() {
+        let path = std::env::temp_dir().join("desk-island-demo.json");
+        let _ = fs::write(path, format!("{{\"w\":{w},\"h\":{h}}}"));
+    }
+}
+
 /// Full path of adzan.mp3 in the config folder, if the user put one there.
 #[tauri::command]
 pub fn adzan_path(app: AppHandle) -> Option<String> {

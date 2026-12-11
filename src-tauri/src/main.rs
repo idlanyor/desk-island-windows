@@ -134,6 +134,8 @@ fn main() {
             config::get_settings,
             config::save_settings,
             config::open_settings,
+            config::is_demo,
+            config::demo_island_size,
             media::media_control,
             media::set_volume,
             media::toggle_mute,

@@ -17,6 +17,11 @@ const REMINDER_PEEK_MS = 8000;
 const MAX_NOTICES = 10;        // kept in the panel's history (list scrolls)
 
 const $ = (id) => document.getElementById(id);
+
+// Demo mode (DESK_ISLAND_DEMO=1): ignore the user's real notifications, clipboard, media,
+// network and personal calendars, and show sample data instead (README screenshots).
+const DEMO = await invoke("is_demo").catch(() => false);
+const live = (p) => !DEMO || p?.demo === true;
 const island = $("island");
 const expanded = $("expanded");
 const peekEl = $("peek");
@@ -41,6 +46,7 @@ function applySize() {
   if (s) {
     island.style.width = `${s.w}px`;
     island.style.height = `${s.h}px`;
+    if (DEMO) invoke("demo_island_size", { w: s.w, h: s.h });
     const pad = 4;
     // Starts at y = 0 so the cursor resting on the screen edge still counts as inside.
     invoke("set_hit_rect", {
@@ -463,6 +469,7 @@ function renderWeather() {
 const notices = [];
 
 listen("notification", ({ payload: n }) => {
+  if (!live(n)) return;
   if (!S.notifications.enabled || isIgnored(n.app_name, S.notifications.ignore)) return;
   const item = { ...n, at: new Date() };
   notices.unshift(item);
@@ -537,6 +544,7 @@ const MAX_CLIPS = 25;
 const clips = []; // { text, at }
 
 listen("clipboard", ({ payload: text }) => {
+  if (DEMO) return;
   if (!S.panel.clipboard) return;
   const i = clips.findIndex((c) => c.text === text);
   if (i >= 0) clips.splice(i, 1); // re-copied: move to top
@@ -711,6 +719,7 @@ function volumeHud(v, muted) {
 }
 
 listen("media", ({ payload: m }) => {
+  if (!live(m)) return;
   if (m.track_changed) mediaThumb = m.thumb ?? null;
   else if (m.thumb) mediaThumb = m.thumb;
 
@@ -825,7 +834,8 @@ let calKey = "";
 function calSources() {
   const list = [];
   if (S.calendar.holidays) list.push({ url: HOLIDAY_ICS, kind: "holiday" });
-  for (const url of S.calendar.icalUrls.split(/\s*\n\s*/).map((u) => u.trim()).filter(Boolean)) {
+  const userUrls = DEMO ? "" : S.calendar.icalUrls; // never show personal calendars in demo mode
+  for (const url of userUrls.split(/\s*\n\s*/).map((u) => u.trim()).filter(Boolean)) {
     list.push({ url, kind: "user" });
   }
   return list;
@@ -1152,6 +1162,7 @@ $("calGrid").addEventListener("click", (e) => {
 
 // ---------- connection & battery ----------
 listen("status", ({ payload: st }) => {
+  if (!live(st)) return;
   const net = $("stNet");
   const c = st.connection;
   net.className = "st" + (c.kind === "none" || !c.internet ? " off" : "");
@@ -1270,7 +1281,12 @@ listen("calendar-reload", () => loadCalendars(true));
 listen("settings-changed", (e) => applySettings(e.payload));
 listen("shortcuts-changed", () => { shortcutsKey = ""; loadShortcuts(); });
 listen("test-peek", () =>
-  enqueuePeek({
+  DEMO
+    ? window.__TAURI__.event.emit("notification", {
+        demo: true, id: Date.now(), app_id: "", icon: null, attribution: null,
+        app_name: "WhatsApp", title: "Rina", body: "Jadi ketemu jam 7 ya? Aku udah di kafe ☕",
+      })
+    : enqueuePeek({
     app: "Desk Island",
     title: "Notifikasi uji",
     body: "Beginilah notifikasi akan tampil di island.",
@@ -1278,7 +1294,62 @@ listen("test-peek", () =>
   }),
 );
 
+// ---------- demo data (DESK_ISLAND_DEMO=1 only) ----------
+function demoArtwork() {
+  const c = document.createElement("canvas");
+  c.width = c.height = 96;
+  const g = c.getContext("2d");
+  const grad = g.createLinearGradient(0, 0, 96, 96);
+  grad.addColorStop(0, "#ff7a59");
+  grad.addColorStop(0.55, "#c2357a");
+  grad.addColorStop(1, "#3b2a8f");
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 96, 96);
+  g.fillStyle = "rgba(255,255,255,0.9)";
+  g.beginPath();
+  g.arc(64, 34, 14, 0, Math.PI * 2); // sun
+  g.fill();
+  g.fillStyle = "rgba(20,10,40,0.55)";
+  g.beginPath();
+  g.moveTo(0, 96); g.lineTo(0, 66); g.lineTo(30, 50); g.lineTo(56, 68); g.lineTo(78, 56); g.lineTo(96, 66); g.lineTo(96, 96);
+  g.fill();
+  return c.toDataURL("image/png");
+}
+
+function startDemo() {
+  const { emit } = window.__TAURI__.event;
+  const thumb = demoArtwork();
+  const media = {
+    demo: true, has_session: true, app_id: "Spotify.exe", app_name: "Spotify",
+    title: "Senja di Ujung Kota", artist: "Nada Fiktif", playing: true,
+    position: 84, duration: 213, can_prev: true, can_next: true, volume: 45, muted: false,
+    track_key: "demo", track_changed: false, thumb,
+  };
+  emit("media", media);
+  setInterval(() => { media.position = Math.min(media.duration, media.position + 1); media.thumb = null; emit("media", media); }, 1000);
+  emit("status", { demo: true, battery: { percent: 76, charging: false, plugged: false }, connection: { kind: "wifi", name: "Rumah", bars: 4, internet: true } });
+
+  const now = Date.now();
+  const sampleClips = [
+    "Rapat tim dipindah ke Kamis 10.00 — ruang Merapi",
+    "https://github.com/idlanyor/desk-island-windows",
+    "npm run build",
+  ];
+  sampleClips.forEach((text, i) => clips.push({ text, at: new Date(now - (i + 1) * 7 * 60000) }));
+  renderClips();
+
+  const notifs = [
+    { app_name: "Gmail", title: "Tagihan internet Desember", body: "Pembayaran berhasil. Terima kasih telah menggunakan layanan kami." },
+    { app_name: "Kalender", title: "Standup harian", body: "Mulai 5 menit lagi · Google Meet" },
+    { app_name: "WhatsApp", title: "Rina", body: "Jadi ketemu jam 7 ya? Aku udah di kafe ☕" },
+  ];
+  notifs.forEach((n, i) =>
+    setTimeout(() => emit("notification", { demo: true, id: i, app_id: "", icon: null, attribution: null, ...n }), 800 + i * 9000),
+  );
+}
+
 // ---------- start ----------
 applySettings(await invoke("get_settings").catch(() => ({})));
 tick();
 loadShortcuts();
+if (DEMO) startDemo();
