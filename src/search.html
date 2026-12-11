@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Cari · Desk Island</title>
+  <link rel="stylesheet" href="search.css" />
+</head>
+<body>
+  <div class="card" id="card">
+    <div class="bar">
+      <svg class="glass" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+        <circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" />
+      </svg>
+      <input id="q" type="text" placeholder="Cari app, file, hitungan, atau web…" autocomplete="off" spellcheck="false" />
+      <kbd class="esc">esc</kbd>
+    </div>
+    <div class="results" id="results"></div>
+    <div class="foot" id="foot">
+      <span><kbd>↑</kbd><kbd>↓</kbd> pilih</span>
+      <span><kbd>↵</kbd> buka</span>
+      <span><kbd>Ctrl</kbd><kbd>↵</kbd> buka folder</span>
+      <span class="brand">Desk Island</span>
+    </div>
+  </div>
+  <script type="module" src="search.js"></script>
+</body>
+</html>

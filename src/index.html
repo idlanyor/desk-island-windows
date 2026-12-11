@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Desk Island</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="island" class="island">
+    <!-- Peek: short pop-down for notifications and prayer reminders -->
+    <div class="peek" id="peek">
+      <div class="peek-icon" id="peekIcon"></div>
+      <div class="peek-text">
+        <div class="peek-top"><span id="peekApp"></span><span id="peekWhen">sekarang</span></div>
+        <div class="peek-title" id="peekTitle"></div>
+        <div class="peek-body" id="peekBody"></div>
+        <div class="peek-bar" id="peekBar" hidden><i id="peekBarFill"></i></div>
+      </div>
+      <button class="peek-stop" id="peekStop" title="Hentikan suara" hidden>
+        <svg viewBox="0 0 12 12"><rect x="2.5" y="2.5" width="7" height="7" rx="1.5" /></svg>
+      </button>
+    </div>
+
+    <!-- Expanded panel -->
+    <div class="expanded" id="expanded">
+      <div class="main">
+        <!-- Day detail card: opens when a date is clicked, covers clock + meters -->
+        <div class="day-pop" id="dayPop" hidden>
+          <div class="dp-head">
+            <div>
+              <div class="dp-date" id="dpDate"></div>
+              <div class="dp-rel" id="dpRel"></div>
+            </div>
+            <button class="dp-close" id="dpClose" title="Tutup">✕</button>
+          </div>
+          <div class="dp-list" id="dpList"></div>
+          <div class="dp-prayer" id="dpPrayer"></div>
+        </div>
+
+        <div class="clock">
+          <div class="time">
+            <span class="ico tod big" id="eTod"></span>
+            <span id="eTime">--:--</span><span class="sec" id="eSec">:--</span>
+          </div>
+          <div class="date" id="eDate"></div>
+          <div class="weather" id="weatherBox">
+            <span class="ico wx" id="eWxIcon"></span>
+            <div>
+              <div class="w-main"><b id="eTemp">--°</b> <span id="eWxLabel">Memuat cuaca…</span></div>
+              <div class="w-sub" id="eWxSub"></div>
+            </div>
+          </div>
+          <div class="status" id="statusRow">
+            <span class="st" id="stNet"></span>
+            <span class="st" id="stBat" hidden></span>
+          </div>
+        </div>
+
+        <div class="meters">
+          <div class="mrow"><span class="ml">CPU</span><div class="bar"><i id="bCpu"></i></div><span class="mv" id="eCpu">0%</span></div>
+          <svg class="spark" viewBox="0 0 100 20" preserveAspectRatio="none">
+            <polyline id="sparkLine" points="" />
+          </svg>
+          <div class="mrow" id="rowRam"><span class="ml">RAM</span><div class="bar"><i id="bRam" class="ram"></i></div><span class="mv" id="eRam">0%</span></div>
+          <div class="mrow" id="rowDisk"><span class="ml">DISK</span><div class="bar"><i id="bDisk" class="disk"></i></div><span class="mv" id="eDisk">–</span></div>
+          <div class="mrow" id="rowGpu"><span class="ml">GPU</span><div class="bar"><i id="bGpu" class="gpu"></i></div><span class="mv" id="eGpu">–</span></div>
+          <div class="mrow net" id="rowNet">
+            <span class="ml">NW</span>
+            <span class="nv"><i class="down">↓</i><b id="eDown">0 KB/s</b></span>
+            <span class="nv"><i class="up">↑</i><b id="eUp">0 KB/s</b></span>
+          </div>
+        </div>
+
+        <div class="cal">
+          <div class="cal-head">
+            <button id="prev" class="nav" aria-label="Bulan sebelumnya">‹</button>
+            <button id="calTitle" class="cal-title" title="Kembali ke bulan ini"></button>
+            <button id="next" class="nav" aria-label="Bulan berikutnya">›</button>
+            <button id="toggleMonth" class="toggle" aria-label="Tampilkan sebulan penuh">
+              <svg viewBox="0 0 12 12"><path d="M3 4.5 6 7.5 9 4.5" /></svg>
+            </button>
+          </div>
+          <div class="cal-grid" id="calGrid"></div>
+          <div class="agenda" id="agenda"></div>
+        </div>
+      </div>
+
+      <div class="section media" id="mediaBox">
+        <div class="m-art app-ico" id="mArt"></div>
+        <div class="m-info">
+          <div class="m-title" id="mTitle">Tidak ada yang diputar</div>
+          <div class="m-sub" id="mSub"></div>
+          <div class="m-time" id="mTimeRow">
+            <span id="mPos">0:00</span>
+            <div class="m-prog"><i id="mProg"></i></div>
+            <span id="mDur">0:00</span>
+          </div>
+        </div>
+        <div class="m-ctrl">
+          <button id="mPrev" title="Sebelumnya"></button>
+          <button id="mPlay" class="big" title="Putar / jeda"></button>
+          <button id="mNext" title="Berikutnya"></button>
+        </div>
+        <div class="m-vol">
+          <button id="mMute" title="Bisukan"></button>
+          <input type="range" id="mVol" min="0" max="100" step="1" value="50" aria-label="Volume" />
+          <span id="mVolVal">50</span>
+        </div>
+      </div>
+
+      <div class="section prayers" id="prayerBox">
+        <div class="p-next">
+          <div class="p-next-name" id="pNextName">—</div>
+          <div class="p-next-in" id="pNextIn"></div>
+        </div>
+        <div class="p-list" id="pList"></div>
+      </div>
+
+      <!-- Notifications and clipboard history share one tabbed section -->
+      <div class="section feed" id="feedBox" hidden>
+        <div class="sec-head">
+          <div class="feed-tabs">
+            <button data-feed="notif" class="on">Notifikasi <span class="count" id="notifCount"></span></button>
+            <button data-feed="clip" id="clipTab">Clipboard <span class="count" id="clipCount"></span></button>
+          </div>
+          <span class="feed-msg" id="feedMsg"></span>
+          <button id="feedClear" class="link">Hapus semua</button>
+        </div>
+        <div class="n-list" id="notifList"></div>
+        <div class="n-list clip-list" id="clipList" hidden></div>
+      </div>
+
+      <div class="section shortcuts">
+        <div class="sc-list" id="scList"></div>
+        <button class="sc-settings" id="scSettings" title="Pengaturan"></button>
+      </div>
+    </div>
+  </div>
+  <script type="module" src="main.js"></script>
+</body>
+</html>

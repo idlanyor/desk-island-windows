@@ -1,0 +1,158 @@
+//! User-editable settings in the app config folder
+//! (`%APPDATA%\app.deskisland.desktop\`): shortcuts.json and an optional adzan.mp3.
+
+use std::fs;
+use std::path::PathBuf;
+
+use serde::{Deserialize, Serialize};
+use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindowBuilder};
+
+use crate::shell;
+
+#[derive(Clone, Serialize, Deserialize)]
+pub struct Shortcut {
+    pub name: String,
+    /// Anything Explorer can open: an .exe, a .lnk, a folder, a URL, `ms-settings:` ...
+    pub path: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub args: Option<String>,
+}
+
+#[derive(Serialize)]
+pub struct ShortcutView {
+    name: String,
+    path: String,
+    args: Option<String>,
+    icon: Option<String>,
+}
+
+pub fn config_dir(app: &AppHandle) -> PathBuf {
+    let dir = app.path().app_config_dir().expect("no config dir");
+    let _ = fs::create_dir_all(&dir);
+    dir
+}
+
+fn default_shortcuts() -> Vec<Shortcut> {
+    let local = std::env::var("LOCALAPPDATA").unwrap_or_default();
+    let roaming = std::env::var("APPDATA").unwrap_or_default();
+    let s = |name: &str, path: String| Shortcut { name: name.into(), path, args: None };
+    vec![
+        s("Chrome", r"C:\Program Files\Google\Chrome\Application\chrome.exe".into()),
+        s("File Explorer", r"C:\Windows\explorer.exe".into()),
+        s("VS Code", format!(r"{local}\Programs\Microsoft VS Code\Code.exe")),
+        s(
+            "WhatsApp",
+            format!(r"{roaming}\Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar\WhatsApp Web.lnk"),
+        ),
+        s("Task Manager", r"C:\Windows\System32\Taskmgr.exe".into()),
+        s("Pengaturan", "ms-settings:".into()),
+    ]
+}
+
+fn load_shortcuts(app: &AppHandle) -> Vec<Shortcut> {
+    let file = config_dir(app).join("shortcuts.json");
+    if let Ok(text) = fs::read_to_string(&file) {
+        match serde_json::from_str(&text) {
+            Ok(list) => return list,
+            Err(e) => eprintln!("[config] shortcuts.json is invalid, using defaults: {e}"),
+        }
+        return default_shortcuts();
+    }
+    let list = default_shortcuts();
+    let _ = fs::write(&file, serde_json::to_string_pretty(&list).unwrap());
+    list
+}
+
+#[tauri::command]
+pub fn get_shortcuts(app: AppHandle) -> Vec<ShortcutView> {
+    let list = load_shortcuts(&app);
+    shell::with_com(move || {
+        list.into_iter()
+            .map(|s| ShortcutView {
+                icon: shell::icon_data_url(&s.path, 32),
+                name: s.name,
+                path: s.path,
+                args: s.args,
+            })
+            .collect()
+    })
+}
+
+#[tauri::command]
+pub fn launch(path: String, args: Option<String>) -> bool {
+    shell::launch(&path, args.as_deref())
+}
+
+#[tauri::command]
+pub fn open_app(app_id: String) -> bool {
+    shell::launch(&shell::app_folder_path(&app_id), None)
+}
+
+#[tauri::command]
+pub fn open_config_dir(app: AppHandle) -> bool {
+    let dir = config_dir(&app);
+    shell::launch(&dir.to_string_lossy(), None)
+}
+
+#[tauri::command]
+pub fn save_shortcuts(app: AppHandle, list: Vec<Shortcut>) -> Result<(), String> {
+    let file = config_dir(&app).join("shortcuts.json");
+    let text = serde_json::to_string_pretty(&list).map_err(|e| e.to_string())?;
+    fs::write(&file, text).map_err(|e| e.to_string())?;
+    let _ = app.emit("shortcuts-changed", ());
+    Ok(())
+}
+
+/// App settings as stored JSON. Defaults live in the frontend (settings-defaults.js),
+/// so the backend only persists and broadcasts them.
+#[tauri::command]
+pub fn get_settings(app: AppHandle) -> serde_json::Value {
+    let file = config_dir(&app).join("settings.json");
+    fs::read_to_string(file)
+        .ok()
+        .and_then(|t| serde_json::from_str(&t).ok())
+        .unwrap_or_else(|| serde_json::json!({}))
+}
+
+#[tauri::command]
+pub fn save_settings(app: AppHandle, settings: serde_json::Value) -> Result<(), String> {
+    let file = config_dir(&app).join("settings.json");
+    let text = serde_json::to_string_pretty(&settings).map_err(|e| e.to_string())?;
+    fs::write(&file, text).map_err(|e| e.to_string())?;
+    let _ = app.emit("settings-changed", settings);
+    Ok(())
+}
+
+/// Must match the main window's args: all webviews share one WebView2 environment.
+pub const BROWSER_ARGS: &str =
+    "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --autoplay-policy=no-user-gesture-required";
+
+pub fn show_settings_window(app: &AppHandle) -> tauri::Result<()> {
+    if let Some(w) = app.get_webview_window("settings") {
+        w.unminimize()?;
+        w.show()?;
+        w.set_focus()?;
+        return Ok(());
+    }
+    WebviewWindowBuilder::new(app, "settings", WebviewUrl::App("settings.html".into()))
+        .title("Pengaturan · Desk Island")
+        .inner_size(820.0, 640.0)
+        .min_inner_size(680.0, 480.0)
+        .center()
+        .additional_browser_args(BROWSER_ARGS)
+        .build()?;
+    Ok(())
+}
+
+/// Async on purpose: creating a window from a sync command deadlocks on Windows.
+#[tauri::command]
+pub async fn open_settings(app: AppHandle) -> Result<(), String> {
+    show_settings_window(&app).map_err(|e| e.to_string())
+}
+
+/// Full path of adzan.mp3 in the config folder, if the user put one there.
+#[tauri::command]
+pub fn adzan_path(app: AppHandle) -> Option<String> {
+    let f = config_dir(&app).join("adzan.mp3");
+    f.exists().then(|| f.to_string_lossy().into_owned())
+}

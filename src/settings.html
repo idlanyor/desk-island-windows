@@ -1,0 +1,347 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Pengaturan · Desk Island</title>
+  <link rel="stylesheet" href="settings.css" />
+</head>
+<body>
+  <div class="app">
+    <nav class="side">
+      <div class="brand"><span class="pill"></span>Desk Island</div>
+      <button class="tab active" data-tab="umum">Umum</button>
+      <button class="tab" data-tab="lokasi">Lokasi &amp; Cuaca</button>
+      <button class="tab" data-tab="sholat">Jadwal Sholat</button>
+      <button class="tab" data-tab="kalender">Kalender</button>
+      <button class="tab" data-tab="panel">Panel</button>
+      <button class="tab" data-tab="notif">Notifikasi &amp; Media</button>
+      <button class="tab" data-tab="tampilan">Tampilan</button>
+      <button class="tab" data-tab="shortcut">Shortcut</button>
+      <button class="tab" data-tab="tentang">Tentang</button>
+      <div class="saved" id="saved">Tersimpan ✓</div>
+    </nav>
+
+    <main>
+      <!-- ================= UMUM ================= -->
+      <section data-panel="umum" class="active">
+        <h1>Umum</h1>
+        <div class="card">
+          <label class="row">
+            <div><b>Jalankan saat Windows menyala</b><small>Desk Island otomatis aktif setiap kali kamu login.</small></div>
+            <input type="checkbox" class="switch" id="autostart" />
+          </label>
+          <div class="row">
+            <div><b>Pencarian cepat</b><small>Cari app, file &amp; folder, hitungan, konversi satuan, pengaturan Windows, atau web. Muncul di monitor tempat kursor berada.</small></div>
+            <span class="badge"><kbd>Alt</kbd> + <kbd>Space</kbd></span>
+          </div>
+        </div>
+
+        <h2>Jam &amp; kalender</h2>
+        <div class="card">
+          <label class="row">
+            <div><b>Format 24 jam</b><small>Matikan untuk format 12 jam (AM/PM).</small></div>
+            <input type="checkbox" class="switch" data-key="appearance.clock24" />
+          </label>
+          <label class="row">
+            <div><b>Tampilkan detik</b></div>
+            <input type="checkbox" class="switch" data-key="appearance.showSeconds" />
+          </label>
+          <div class="row">
+            <div><b>Awal minggu</b></div>
+            <div class="seg" data-key="appearance.weekStart">
+              <button value="mon">Senin</button><button value="sun">Minggu</button>
+            </div>
+          </div>
+        </div>
+
+        <h2>Muncul &amp; sembunyi</h2>
+        <div class="card">
+          <div class="row">
+            <div><b>Lebar zona pemicu</b><small>Area di tepi atas tengah layar yang memunculkan island.</small></div>
+            <div class="range"><input type="range" min="150" max="900" step="10" data-key="behavior.triggerWidth" /><output data-unit=" px"></output></div>
+          </div>
+          <div class="row">
+            <div><b>Jeda sebelum muncul</b><small>Kursor harus diam selama ini di zona pemicu.</small></div>
+            <div class="range"><input type="range" min="0" max="1000" step="10" data-key="behavior.revealDelay" /><output data-unit=" ms"></output></div>
+          </div>
+          <div class="row">
+            <div><b>Jeda sebelum sembunyi</b><small>Setelah kursor keluar dari island.</small></div>
+            <div class="range"><input type="range" min="100" max="2000" step="50" data-key="behavior.hideDelay" /><output data-unit=" ms"></output></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= LOKASI ================= -->
+      <section data-panel="lokasi">
+        <h1>Lokasi &amp; Cuaca</h1>
+        <div class="card">
+          <div class="row">
+            <div><b id="locName">—</b><small id="locDetail"></small></div>
+            <span class="badge" id="locTz"></span>
+          </div>
+          <div class="search">
+            <input type="search" id="citySearch" placeholder="Cari kota… (misal: Purwokerto, Bandung, Makassar)" autocomplete="off" />
+            <div class="results" id="cityResults"></div>
+          </div>
+          <small class="hint">Dipakai untuk cuaca dan perhitungan jadwal sholat.</small>
+        </div>
+
+        <h2>Cuaca</h2>
+        <div class="card">
+          <label class="row">
+            <div><b>Tampilkan cuaca</b><small>Sumber: Open-Meteo (gratis, tanpa akun).</small></div>
+            <input type="checkbox" class="switch" data-key="weather.enabled" />
+          </label>
+          <div class="row">
+            <div><b>Satuan suhu</b></div>
+            <div class="seg" data-key="weather.unit">
+              <button value="celsius">°C</button><button value="fahrenheit">°F</button>
+            </div>
+          </div>
+          <div class="row">
+            <div><b>Perbarui setiap</b></div>
+            <select data-key="weather.refreshMin" data-type="number">
+              <option value="10">10 menit</option><option value="15">15 menit</option>
+              <option value="30">30 menit</option><option value="60">1 jam</option>
+            </select>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= SHOLAT ================= -->
+      <section data-panel="sholat">
+        <h1>Jadwal Sholat</h1>
+        <div class="card">
+          <label class="row">
+            <div><b>Tampilkan jadwal &amp; pengingat sholat</b></div>
+            <input type="checkbox" class="switch" data-key="prayer.enabled" />
+          </label>
+        </div>
+
+        <h2>Hari ini di <span id="prevLoc"></span></h2>
+        <div class="card preview" id="prayerPreview"></div>
+
+        <h2>Perhitungan</h2>
+        <div class="card">
+          <div class="row">
+            <div><b>Metode</b></div>
+            <select data-key="prayer.method" id="methodSelect"></select>
+          </div>
+          <div class="row" id="customAngles">
+            <div><b>Sudut kustom</b><small>Derajat matahari di bawah ufuk.</small></div>
+            <div class="pair">
+              <label>Subuh <input type="number" min="10" max="25" step="0.5" data-key="prayer.fajrAngle" data-type="number" />°</label>
+              <label>Isya <input type="number" min="10" max="25" step="0.5" data-key="prayer.ishaAngle" data-type="number" />°</label>
+            </div>
+          </div>
+          <div class="row">
+            <div><b>Waktu Ashar</b></div>
+            <div class="seg" data-key="prayer.asr">
+              <button value="shafii">Syafi'i (jumhur)</button><button value="hanafi">Hanafi</button>
+            </div>
+          </div>
+          <div class="row">
+            <div><b>Ihtiyat</b><small>Menit pengaman yang ditambahkan (Kemenag: 2).</small></div>
+            <div class="range"><input type="range" min="0" max="5" step="1" data-key="prayer.ihtiyat" /><output data-unit=" mnt"></output></div>
+          </div>
+        </div>
+
+        <h2>Pengingat &amp; suara</h2>
+        <div class="card">
+          <div class="row">
+            <div><b>Ingatkan sebelum waktu sholat</b></div>
+            <select data-key="prayer.remindBefore" data-type="number">
+              <option value="0">Mati</option><option value="5">5 menit</option><option value="10">10 menit</option>
+              <option value="15">15 menit</option><option value="20">20 menit</option><option value="30">30 menit</option>
+            </select>
+          </div>
+          <div class="row">
+            <div><b>Suara saat masuk waktu</b></div>
+            <div class="seg" data-key="prayer.sound">
+              <button value="adzan">Adzan</button><button value="ding">Bunyi singkat</button><button value="none">Tanpa suara</button>
+            </div>
+          </div>
+          <div class="row" id="adzanRow">
+            <div><b>File adzan</b><small id="adzanStatus">Memeriksa…</small></div>
+            <div class="btns">
+              <button class="btn" id="openFolder">Buka folder</button>
+            </div>
+          </div>
+          <div class="row">
+            <div><b>Volume</b></div>
+            <div class="range"><input type="range" min="0" max="100" step="5" data-key="prayer.volume" /><output data-unit="%"></output></div>
+          </div>
+          <label class="row">
+            <div><b>Subuh tanpa suara</b><small>Pengingat Subuh tetap tampil, tapi tidak berbunyi.</small></div>
+            <input type="checkbox" class="switch" data-key="prayer.quietSubuh" />
+          </label>
+          <div class="row">
+            <div><b>Tes suara</b></div>
+            <div class="btns"><button class="btn" id="testSound">▶ Putar</button><button class="btn" id="stopSound">■ Stop</button></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= KALENDER ================= -->
+      <section data-panel="kalender">
+        <h1>Kalender</h1>
+        <div class="card">
+          <label class="row">
+            <div><b>Tanggal libur nasional Indonesia</b><small>Libur &amp; cuti bersama tampil merah; perayaan tampil sebagai agenda. Sumber: kalender libur publik Google.</small></div>
+            <input type="checkbox" class="switch" data-key="calendar.holidays" />
+          </label>
+          <label class="row">
+            <div><b>Tampilkan agenda</b><small>Acara terdekat di bawah kalender (atau acara tanggal yang dipilih).</small></div>
+            <input type="checkbox" class="switch" data-key="calendar.agenda" />
+          </label>
+        </div>
+
+        <h2>Google Calendar &amp; kalender lain</h2>
+        <div class="card">
+          <div class="row col">
+            <div><b>Alamat kalender (iCal / .ics)</b><small>Satu alamat per baris. Bisa dari Google Calendar, Outlook, atau kalender lain yang punya link .ics.</small></div>
+            <textarea rows="3" data-key="calendar.icalUrls" placeholder="https://calendar.google.com/calendar/ical/…/private-…/basic.ics" spellcheck="false"></textarea>
+          </div>
+          <div class="row col">
+            <div>
+              <b>Cara mengambil alamat dari Google Calendar</b>
+              <ol class="steps">
+                <li>Buka <i>calendar.google.com</i> di browser → ikon ⚙ → <i>Setelan</i>.</li>
+                <li>Di kiri, pilih kalendermu di bawah <i>Setelan untuk kalender saya</i>.</li>
+                <li>Gulir ke <i>Integrasikan kalender</i> → salin <b>Alamat rahasia dalam format iCal</b>.</li>
+                <li>Tempel di kotak di atas. Jangan bagikan alamat ini ke orang lain — siapa pun yang memilikinya bisa melihat acaramu.</li>
+              </ol>
+            </div>
+          </div>
+          <div class="row">
+            <div><b>Muat ulang sekarang</b><small>Kalender diperbarui otomatis setiap 6 jam.</small></div>
+            <button class="btn" id="calReload">Muat ulang</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= PANEL ================= -->
+      <section data-panel="panel">
+        <h1>Panel</h1>
+        <h2>Meter sistem</h2>
+        <div class="card">
+          <label class="row">
+            <div><b>DISK</b><small>Seberapa sibuk disk (persen waktu aktif).</small></div>
+            <input type="checkbox" class="switch" data-key="panel.disk" />
+          </label>
+          <label class="row">
+            <div><b>GPU</b><small>Pemakaian GPU seperti di Task Manager. Beberapa driver lama tidak menyediakannya.</small></div>
+            <input type="checkbox" class="switch" data-key="panel.gpu" />
+          </label>
+          <label class="row">
+            <div><b>Jaringan (NW)</b><small>Kecepatan unduh ↓ dan unggah ↑ saat ini.</small></div>
+            <input type="checkbox" class="switch" data-key="panel.net" />
+          </label>
+        </div>
+        <h2>Status</h2>
+        <div class="card">
+          <label class="row">
+            <div><b>Koneksi &amp; baterai</b><small>Nama Wi-Fi dan sinyal / Ethernet, serta baterai (hanya di laptop).</small></div>
+            <input type="checkbox" class="switch" data-key="panel.status" />
+          </label>
+        </div>
+        <h2>Clipboard</h2>
+        <div class="card">
+          <label class="row">
+            <div><b>Riwayat clipboard</b><small>Teks yang kamu salin, klik untuk menyalin lagi. Hanya disimpan di memori — hilang saat Desk Island ditutup. Salinan dari password manager diabaikan.</small></div>
+            <input type="checkbox" class="switch" data-key="panel.clipboard" />
+          </label>
+        </div>
+      </section>
+
+      <!-- ================= NOTIFIKASI ================= -->
+      <section data-panel="notif">
+        <h1>Notifikasi &amp; Media</h1>
+        <div class="card">
+          <label class="row">
+            <div><b>Tampilkan notifikasi Windows di island</b><small>WhatsApp, Discord, Chrome, email, dan app lain.</small></div>
+            <input type="checkbox" class="switch" data-key="notifications.enabled" />
+          </label>
+          <div class="row">
+            <div><b>Lama tampil</b></div>
+            <div class="range"><input type="range" min="3" max="15" step="1" data-key="notifications.peekSeconds" /><output data-unit=" detik"></output></div>
+          </div>
+          <div class="row col">
+            <div><b>Abaikan notifikasi dari</b><small>Nama app, pisahkan dengan koma. Contoh: <i>OneDrive, Widgets</i></small></div>
+            <textarea rows="2" data-key="notifications.ignore" placeholder="OneDrive, Widgets"></textarea>
+          </div>
+          <div class="row">
+            <div><b>Coba tampilan notifikasi</b></div>
+            <button class="btn" id="testPeek">Kirim notifikasi uji</button>
+          </div>
+        </div>
+
+        <h2>Musik &amp; volume</h2>
+        <div class="card">
+          <label class="row">
+            <div><b>Tampilkan kontrol musik &amp; volume di panel</b><small>Spotify, YouTube di browser, dan pemutar lain yang muncul di kontrol media Windows.</small></div>
+            <input type="checkbox" class="switch" data-key="media.enabled" />
+          </label>
+          <label class="row">
+            <div><b>Tampilkan lagu baru</b><small>Island turun sebentar dengan sampul dan judul saat lagu berganti.</small></div>
+            <input type="checkbox" class="switch" data-key="media.peekOnTrack" />
+          </label>
+          <label class="row">
+            <div><b>Indikator volume</b><small>Muncul saat volume diubah dari keyboard atau Windows.</small></div>
+            <input type="checkbox" class="switch" data-key="media.volumeHud" />
+          </label>
+        </div>
+      </section>
+
+      <!-- ================= TAMPILAN ================= -->
+      <section data-panel="tampilan">
+        <h1>Tampilan</h1>
+        <h2>Warna aksen</h2>
+        <div class="card">
+          <div class="swatches" id="accentSwatches"></div>
+          <div class="row">
+            <div><b>Warna lain</b><small>Dipakai untuk bar CPU, sholat berikutnya, dan pengingat.</small></div>
+            <input type="color" data-key="appearance.accent" />
+          </div>
+        </div>
+        <h2>Latar island</h2>
+        <div class="bg-grid" id="bgGrid"></div>
+        <div class="card">
+          <div class="row">
+            <div><b>Lihat hasilnya</b><small>Island akan turun sebentar dengan tema baru.</small></div>
+            <button class="btn" id="previewTheme">Tampilkan island</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= SHORTCUT ================= -->
+      <section data-panel="shortcut">
+        <h1>Shortcut</h1>
+        <p class="lead">App yang muncul di baris bawah island. Urutkan dengan panah, klik ikon folder untuk memilih file.</p>
+        <div class="card sc-editor" id="scEditor"></div>
+        <div class="btns">
+          <button class="btn primary" id="scAdd">+ Tambah shortcut</button>
+        </div>
+      </section>
+
+      <!-- ================= TENTANG ================= -->
+      <section data-panel="tentang">
+        <h1>Tentang</h1>
+        <div class="card">
+          <div class="row"><div><b>Desk Island</b><small>Versi 0.1.0 · dibuat dengan Tauri</small></div></div>
+          <div class="row">
+            <div><b>Folder pengaturan</b><small>settings.json, shortcuts.json, dan adzan.mp3</small></div>
+            <button class="btn" id="openFolder2">Buka folder</button>
+          </div>
+          <div class="row">
+            <div><b>Kembalikan ke pengaturan awal</b><small>Shortcut tidak ikut direset.</small></div>
+            <button class="btn danger" id="resetAll">Reset</button>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+  <script type="module" src="settings.js"></script>
+</body>
+</html>
