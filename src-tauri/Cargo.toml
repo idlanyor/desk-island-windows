@@ -2,6 +2,7 @@
 name = "desk-island"
 version = "0.1.0"
 description = "Dynamic-island style status pill for Windows"
+license = "MIT"
 edition = "2021"
 
 [build-dependencies]

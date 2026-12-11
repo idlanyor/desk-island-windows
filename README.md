@@ -51,6 +51,10 @@ Note: the debug executable in `src-tauri/target/debug/` only works while `npm ru
 
 Notifications are read from the local Windows notification database (read-only). Clipboard history is never written to disk.
 
+## License
+
+[MIT](LICENSE)
+
 ## Project layout
 
 ```
