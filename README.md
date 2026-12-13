@@ -12,6 +12,13 @@ The island hides above the top edge of the screen and drops down when you rest t
   <img src="docs/screenshots/peek.png" width="380" alt="A notification peeking from the top of the screen">
 </p>
 
+## Windows Dock
+
+[Download the latest Windows installer](https://github.com/idlanyor/desk-island-windows/releases/latest).
+The Dock hides the primary Windows taskbar by default while Desk Island runs. Right-click the Dock to open settings, change its appearance or bring the Windows taskbar back. Hover over a running application to preview its windows.
+
+The bottom-right Control Center includes audio, media, network and power controls. Click the network labels to open Windows Settings. Monitor brightness uses DDC/CI when available and a temporary dimming filter otherwise. The tray button shows the primary Windows taskbar for 15 seconds.
+
 ## Screenshots
 
 <table>

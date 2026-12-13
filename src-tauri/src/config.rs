@@ -20,6 +20,7 @@ pub struct Shortcut {
 
 #[derive(Serialize)]
 pub struct ShortcutView {
+    target: Option<String>,
     name: String,
     path: String,
     args: Option<String>,
@@ -64,12 +65,16 @@ fn load_shortcuts(app: &AppHandle) -> Vec<Shortcut> {
 }
 
 #[tauri::command]
-pub fn get_shortcuts(app: AppHandle) -> Vec<ShortcutView> {
+pub fn get_shortcuts(app: AppHandle, window: tauri::WebviewWindow) -> Vec<ShortcutView> {
+    let size = if window.label() == "dock" { 96 } else { 32 };
     let list = load_shortcuts(&app);
     shell::with_com(move || {
         list.into_iter()
             .map(|s| ShortcutView {
-                icon: shell::icon_data_url(&s.path, 32),
+                target: if size == 96 && s.path.to_ascii_lowercase().ends_with(".lnk") {
+                    crate::preview::resolve_link(&s.path)
+                } else { None },
+                icon: shell::icon_data_url(&s.path, size),
                 name: s.name,
                 path: s.path,
                 args: s.args,

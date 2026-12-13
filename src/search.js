@@ -1,6 +1,7 @@
 import { calculate } from "./calc.js";
 import { mergeSettings, BACKGROUNDS } from "./settings-defaults.js";
 import { GEAR_ICON } from "./icons.js";
+import "./windows-theme.js";
 
 const { invoke } = window.__TAURI__.core;
 const { listen } = window.__TAURI__.event;
@@ -82,6 +83,7 @@ function webItems(q) {
 let items = [];
 let sel = 0;
 let reqId = 0;
+let renderedQuery = null;
 
 /** Builds the result list for a query. Sections: calc, apps, commands, files, web. */
 async function run(q) {
@@ -108,6 +110,8 @@ async function run(q) {
   if (query) sections.push(["Web", webItems(query)]);
 
   render(sections, words);
+  renderedQuery = query;
+  return true;
 }
 
 function highlight(el, text, words) {
@@ -254,14 +258,20 @@ function fit() {
 // ---------- input & keys ----------
 let typeTimer = null;
 input.addEventListener("input", () => {
+  reqId++;
   clearTimeout(typeTimer);
   typeTimer = setTimeout(() => run(input.value), 35);
 });
 
-document.addEventListener("keydown", (e) => {
+document.addEventListener("keydown", async (e) => {
   if (e.key === "ArrowDown") { e.preventDefault(); select(sel + 1); }
   else if (e.key === "ArrowUp") { e.preventDefault(); select(sel - 1); }
-  else if (e.key === "Enter") { e.preventDefault(); activate(sel, e.ctrlKey); }
+  else if (e.key === "Enter") {
+    e.preventDefault();
+    clearTimeout(typeTimer);
+    if (renderedQuery !== input.value.trim() && !(await run(input.value))) return;
+    activate(sel, e.ctrlKey);
+  }
   else if (e.key === "Escape") { e.preventDefault(); if (input.value) { input.value = ""; run(""); } else hide(); }
 });
 

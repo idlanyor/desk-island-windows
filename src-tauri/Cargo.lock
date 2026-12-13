@@ -604,7 +604,7 @@ dependencies = [
 
 [[package]]
 name = "desk-island"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "base64 0.21.7",
  "png",
@@ -618,6 +618,7 @@ dependencies = [
  "tauri-plugin-dialog",
  "tauri-plugin-global-shortcut",
  "windows 0.62.2",
+ "windows-registry",
 ]
 
 [[package]]

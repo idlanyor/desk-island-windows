@@ -1,0 +1,68 @@
+﻿<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <title>Dock · Desk Island</title>
+  <link rel="stylesheet" href="dock.css">
+  <link rel="stylesheet" href="controls.css">
+</head>
+<body>
+  <div id="backdrop" aria-hidden="true"></div>
+  <nav aria-label="Dock"></nav>
+  <aside id="cornerClock" hidden data-windows="dateandtime" role="button" tabindex="0" title="Tanggal dan waktu Windows" aria-label="Jam dan tanggal">
+    <svg viewBox="0 0 44 44" aria-hidden="true">
+      <circle cx="22" cy="22" r="21" fill="#f9f8f5"/>
+      <circle cx="22" cy="22" r="17.2" fill="none" stroke="#666976" stroke-width="3.4"
+              pathLength="120" stroke-dasharray="1.4 8.6" stroke-dashoffset=".7"/>
+      <g stroke-linecap="round" stroke="#1b1c24">
+        <path id="hourHand" d="M22 23V12.5" stroke-width="2.9"/>
+        <path id="minuteHand" d="M22 23V7.5" stroke-width="2.1"/>
+        <path id="secondHand" d="M22 26V6" stroke-width="1.4" stroke="#fa5537"/>
+      </g>
+      <circle cx="22" cy="22" r="2" fill="#fa5537"/>
+    </svg>
+    <div>
+      <time><strong id="clockTime"></strong><span id="clockExtra"></span></time>
+      <div id="clockDate"></div>
+    </div>
+  </aside>
+  <button id="controlsToggle" hidden aria-label="Pusat Kontrol" aria-expanded="false" aria-controls="controlsPanel">
+    <span id="ccNetwork"></span><span id="ccSound"></span>
+    <span id="ccBattery" hidden></span><span id="ccSwitch"></span>
+  </button>
+  <section id="controlsPanel" hidden aria-label="Pusat Kontrol">
+    <header><strong>Pusat Kontrol</strong><button id="ccPowerStatus" data-page="powersleep">Daya</button><button id="ccClose" aria-label="Tutup">×</button></header>
+    <div id="ccGrid">
+      <div><button id="ccWifi" title="Nyalakan atau matikan Wi-Fi"></button><button data-page="network-wifi"><b>Wi-Fi</b><small id="wifiName">Jaringan</small></button></div>
+      <div><button id="ccBluetooth" title="Nyalakan atau matikan Bluetooth"></button><button data-page="bluetooth"><b>Bluetooth</b><small id="btState">Perangkat</small></button></div>
+      <button data-page="network-airplanemode"><i id="ccPlane"></i>Mode pesawat</button>
+      <button data-page="nightlight"><i id="ccMoon"></i>Night light</button>
+    </div>
+    <div id="ccLevels">
+      <div><button id="ccMute" aria-label="Bisukan"></button><input id="volumeLevel" type="range" aria-label="Volume" min="0" max="100" disabled><output id="volPercent">–</output></div>
+      <div><button id="ccDisplay" data-page="display" aria-label="Pengaturan layar"></button><input id="brightness" type="range" min="0" max="100" aria-label="Kecerahan" disabled><output id="brightPercent">–</output></div>
+      <small id="brightnessMode">Memeriksa layar…</small>
+    </div>
+    <div id="ccPlayer">
+      <i id="ccArt"></i>
+      <div><b id="ccTitle">Tidak ada media</b><small id="ccArtist"></small></div>
+      <button id="ccPrev" aria-label="Sebelumnya" disabled></button>
+      <button id="ccPlay" aria-label="Putar atau jeda" disabled></button>
+      <button id="ccNext" aria-label="Berikutnya" disabled></button>
+    </div>
+    <footer><button id="ccTray">Tray Windows · 15 dtk</button><button id="ccPower"><i></i>Daya</button></footer>
+    <div id="ccActions" hidden>
+      <button data-power="sleep">Tidur</button><button data-power="restart">Mulai ulang</button><button data-power="shutdown">Matikan</button>
+    </div>
+    <div id="ccConfirm" hidden>
+      <b id="ccQuestion"></b>
+      <small>Simpan pekerjaanmu sebelum melanjutkan.</small>
+      <div><button id="ccCancel">Batal</button><button id="ccProceed">Lanjutkan</button></div>
+    </div>
+    <small id="ccMessage" role="status" hidden></small>
+  </section>
+  <div id="previews" role="group" aria-label="Pratinjau jendela" hidden></div>
+  <div id="tip" role="status" hidden></div>
+  <script type="module" src="dock.js"></script>
+</body>
+</html>

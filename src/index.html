@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Desk Island</title>
   <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="daily.css" />
 </head>
 <body>
   <div id="island" class="island">
@@ -24,6 +25,32 @@
 
     <!-- Expanded panel -->
     <div class="expanded" id="expanded">
+      <div id="daily">
+        <nav aria-label="Alat harian">
+          <button data-view="live">Live Activities <span id="liveCount"></span></button>
+          <button data-view="shelf">File Shelf <span id="shelfCount"></span></button>
+          <button data-view="notes">Quick Notes</button>
+          <button id="dailyClose" aria-label="Kembali ke panel" hidden>×</button>
+        </nav>
+        <div id="dailyLive" hidden>
+          <div class="daily-head"><strong>Transfer file</strong><button id="clearLive">Bersihkan riwayat</button></div>
+          <div id="transfers" class="daily-list"></div>
+        </div>
+        <div id="dailyShelf" hidden>
+          <div class="daily-head"><strong>File sementara</strong><button id="pickFiles">+ Tambah file</button></div>
+          <div id="shelfFiles" class="daily-list"></div>
+          <p class="daily-help">Lepas file di island, lalu seret ke aplikasi lain. Mengeluarkan file dari Shelf tetap menyimpan file asli.</p>
+        </div>
+        <div id="dailyNotes" hidden>
+          <div class="daily-head"><strong>Catatan cepat</strong><button id="addNote">+ Catatan baru</button></div>
+          <div class="note-grid">
+            <div id="noteList" class="daily-list"></div>
+            <textarea id="noteText" aria-label="Isi catatan" placeholder="Tulis ide, daftar belanja, atau pengingat…" spellcheck="false"></textarea>
+          </div>
+          <div class="daily-head"><span id="noteStatus" role="status"></span><button id="copyNote">Salin</button><button id="deleteNote">Hapus</button></div>
+        </div>
+        <div id="dailyError" role="alert"></div>
+      </div>
       <div class="main">
         <!-- Day detail card: opens when a date is clicked, covers clock + meters -->
         <div class="day-pop" id="dayPop" hidden>
@@ -39,10 +66,10 @@
         </div>
 
         <div class="clock">
-          <div class="time">
+          <button class="time" data-windows="dateandtime" title="Tanggal dan waktu Windows">
             <span class="ico tod big" id="eTod"></span>
             <span id="eTime">--:--</span><span class="sec" id="eSec">:--</span>
-          </div>
+          </button>
           <div class="date" id="eDate"></div>
           <div class="weather" id="weatherBox">
             <span class="ico wx" id="eWxIcon"></span>
@@ -52,8 +79,9 @@
             </div>
           </div>
           <div class="status" id="statusRow">
-            <span class="st" id="stNet"></span>
-            <span class="st" id="stBat" hidden></span>
+            <button class="st" id="stNet" data-windows="network-status" aria-label="Jaringan Windows"></button>
+            <button class="st" id="stBat" data-windows="powersleep" aria-label="Daya dan baterai Windows" hidden></button>
+            <button class="st" id="stSound" data-windows="sound" title="Pengaturan suara Windows" aria-label="Suara Windows"></button>
           </div>
         </div>
 

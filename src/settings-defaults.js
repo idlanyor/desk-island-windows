@@ -2,6 +2,13 @@
 // Saved settings are merged over these defaults, so new options get sensible values.
 
 export const DEFAULTS = {
+  windows: { hideFullscreen: true, syncTheme: true, syncAccent: true },
+  dock: {
+    enabled: true, hideTaskbar: true, autoHide: false, hideDelay: 500, align: "center", blur: true, controls: true,
+    size: 48, gap: 10, offset: 10, radius: 23, zoom: 145,
+    color: "#454956", opacity: 85, search: true, running: true, bounce: true, clock: true,
+    hover: "preview", previewWidth: 240, previewDelay: 300, previewOpacity: 94, previewRadius: 16,
+  },
   location: { name: "Purbalingga", region: "Jawa Tengah, Indonesia", lat: -7.3886, lon: 109.3636, timezone: "Asia/Jakarta" },
   weather: { enabled: true, unit: "celsius", refreshMin: 15 },
   prayer: {
@@ -60,6 +67,9 @@ export function mergeSettings(saved, base = DEFAULTS) {
     const v = saved?.[k];
     if (isObj(def)) out[k] = mergeSettings(isObj(v) ? v : {}, def);
     else out[k] = v === undefined || v === null || typeof v !== typeof def ? def : v;
+  }
+  if (base === DEFAULTS && saved?.dock?.labels === false && !saved.dock.hover) {
+    out.dock.hover = "off";
   }
   return out;
 }

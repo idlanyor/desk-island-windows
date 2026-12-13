@@ -432,7 +432,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .clip-item { position: relative; }
 .clip-item .clip-text { flex: 1; min-width: 0; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #e5e5ea; }
 .clip-item .clip-ico { width: 22px; height: 22px; border-radius: 6px; background: var(--track); display: grid; place-items: center; flex: none; color: var(--muted); }
-.clip-item .clip-ico svg { width: 13px; height: 13px; }
+.clip-item .clip-ico:hover, .clip-item .clip-ico[aria-pressed="true"] { color: var(--pagi); }
 .clip-item .del {
   flex: none;
   width: 20px;
@@ -467,3 +467,21 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .sc-settings { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; color: var(--muted); flex: none; }
 .sc-settings:hover { background: var(--hover); color: var(--fg); }
 .sc-settings svg { width: 16px; height: 16px; }
+
+/* Use the system palette without overwriting the saved custom colors. */
+:root[data-win-accent] { --accent: var(--win-accent) !important; }
+:root[data-win-light] {
+  --bg: #fafbfe !important; --fg: #172033; --muted: #555f72; --faint: #939ba9;
+  --track: #dce2eb !important; --hover: #e9edf4 !important; --line: #dce1eb !important;
+  --siang: #c17100; --pagi: #be7100; --malam: #5461ab;
+  color-scheme: light;
+}
+:root[data-win-light] .island { box-shadow: 0 5px 24px #101d392b, inset 0 0 0 1px #94a2bc33; }
+:root[data-win-light] :is(.w-main,.peek-body,.pe-loc,.pe-desc,.n-main span,.clip-item .clip-text,.sc-item .lbl,.daily-help,#noteStatus,.transfer-info span) { color: #414b5e; }
+:root[data-win-light] #daily button { color: var(--fg); }
+:root[data-win-light] .cal-grid .d.today { color: white; }
+:root[data-win-light] .cal-grid .d.today.has-ev::after { background: white; }
+:root[data-win-light] :is(.ag.holiday .what,.pe.holiday .pe-title) { color: #b23535; }
+.status { gap: 9px; }
+#stSound, #stBat { flex: none; }
+button[data-windows]:hover { color: var(--accent); }

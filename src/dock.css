@@ -1,0 +1,134 @@
+﻿* { box-sizing: border-box }
+body { margin: 0; overflow: hidden; user-select: none; font: 13px "Segoe UI", sans-serif; color: white }
+#backdrop {
+  position: fixed; inset: auto 0 0; pointer-events: none; overflow: hidden;
+  background: linear-gradient(#252936bc, #181b24de);
+  opacity: 0; transition: opacity .18s ease-out;
+}
+#backdrop.visible { opacity: 1 }
+#backdrop canvas {
+  display: block; width: 100%; height: 100%; opacity: .76;
+}
+#backdrop::after {
+  content: ""; position: absolute; inset: 0;
+  background: linear-gradient(#090d173d, #11162314 44%, #0a0d171f);
+}
+nav {
+  position: fixed; bottom: var(--offset); width: max-content;
+  display: flex; align-items: center; padding: 0 10px; height: calc(var(--size) + 24px);
+  border-radius: var(--radius); border: 1px solid #ffffff61;
+  background-image: linear-gradient(160deg, #ffffff21, transparent 55%, #0001);
+  transition: translate .18s ease-out;
+  box-shadow: inset 0 1px 1px #ffffff38, inset 0 -1px 2px #0002, 0 4px 10px #0003;
+}
+nav.away, nav.away + #cornerClock { translate: 0 200px }
+#cornerClock:not([hidden]) {
+  position: fixed; left: 12px; bottom: var(--clock-bottom); cursor: pointer;
+  display: flex; align-items: center; gap: 10px; height: 54px; padding: 0 13px 0 8px;
+  width: 174px; border-radius: var(--radius); border: 1px solid #ffffff36;
+  background: linear-gradient(115deg, #363e50ec, #191d28ed);
+  box-shadow: inset 0 1px #ffffff10, 0 3px 9px #0003;
+  transition: translate .18s ease-out;
+}
+#cornerClock svg { width: 37px; height: 37px; filter: drop-shadow(0 1px 2px #0004) }
+#cornerClock time { display: flex; align-items: baseline; font-variant-numeric: tabular-nums; line-height: 1.12 }
+#clockTime { font-size: 21px; font-weight: 600; letter-spacing: -.5px }
+#clockExtra { color: #c0ccdf; font-size: 13px; font-weight: 500; white-space: pre }
+#clockDate { margin-top: 2px; color: #d2d9e6; font-size: 11.5px; white-space: nowrap }
+nav button {
+  position: relative; display: grid; place-items: center; width: var(--pitch); height: 100%;
+  border: 0; background: none; padding: 0; color: inherit; border-radius: 15px;
+}
+button:focus-visible { outline: 2px solid #b1dfff; outline-offset: -3px }
+.tile {
+  display: grid; place-items: center; width: var(--size); height: var(--size);
+  border-radius: 25%; font: 600 25px "Segoe UI"; pointer-events: none;
+  filter: drop-shadow(0 2px 2px #0004);
+  will-change: transform;
+  transform-origin: bottom center;
+  transform: translateY(-1px);
+  transition: transform .15s ease;
+}
+nav button:is(.over, :focus-visible) { z-index: 1 }
+nav button:is(.over, :focus-visible) .tile { transform: translateY(-1px) scale(var(--zoom, 1)) }
+.tile img, svg { width: 100%; height: 100%; object-fit: contain }
+button:active .tile { filter: brightness(.72) }
+.search, .letter {
+  background: linear-gradient(#52d9ff, #0064ed); box-shadow: inset 0 1px 2px #fff9;
+}
+nav .running::after {
+  content: ""; position: absolute; bottom: 3px; width: 5px; height: 5px;
+  background: #fff; border-radius: 5px; box-shadow: 0 1px 3px #000c, 0 0 0 1px #0004;
+  transition: width .15s ease;
+}
+nav .running.focused::after { width: 17px; height: 4px; bottom: 4px; }
+.letter { background: linear-gradient(#b399ff, #6546db) }
+.more { width: 24px; font-size: 24px }
+#tip {
+  position: fixed; bottom: 109px; transform: translateX(-50%);
+  white-space: nowrap; max-width: 85vw; overflow: hidden; text-overflow: ellipsis;
+  border-radius: 9px; padding: 5px 11px; background: #24252cf2;
+  border: 1px solid #ffffff38; box-shadow: 0 2px 6px #0003; pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  /* Keep the selected magnification, but apply it instantly. */
+  nav, .tile, nav .running::after, #cornerClock:not([hidden]), #backdrop { transition: none }
+}
+
+#previews {
+  position: fixed; display: flex; width: max-content; align-items: center; gap: 8px;
+  color: #fff; animation: enter .12s ease-out;
+}
+#previews[hidden] { display: none }
+@keyframes enter { from { opacity: 0 } }
+.window-card {
+  --header-height: 38px;
+  width: var(--card-width); min-width: 0; position: relative; border-radius: var(--card-radius);
+  border: 1px solid #ffffff42; box-shadow: 0 4px 12px #0004; background: var(--card-bg);
+}
+.window-card:hover { border-color: #ffffffab }
+#previews button {
+  background: none; padding: 0; color: inherit; border: 0; cursor: pointer;
+  position: static; display: block; width: 100%; height: auto; font: inherit;
+}
+#previews .window-open {
+  display: grid; grid-template-columns: 12px minmax(0, 1fr) 42px;
+  grid-template-rows: var(--header-height) auto;
+  align-items: center; text-align: left; border-radius: inherit;
+}
+.window-title {
+  grid-column: 2; min-width: 0; line-height: 18px; font-weight: 500;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.thumbnail {
+  grid-column: 1 / -1;
+  width: calc(var(--card-width) - 20px);
+  height: calc((var(--card-width) - 20px) * 0.5625);
+  margin: 0 9px 9px; display: grid; place-items: center;
+  color: #ccc; font-size: 12px; background: #0003;
+}
+#previews .close, #previews > button {
+  border-radius: 50%; width: 24px; height: 24px; font: 19px/22px "Segoe UI";
+  background: #ffffff1c;
+}
+#previews .close { position: absolute; right: 9px; top: calc((var(--header-height) - 24px) / 2) }
+#previews .close:hover { background: #df4547 }
+#previews > button { background: #292b35eb }
+#previews > button:hover { background: #505361 }
+#previews > button:disabled { opacity: .4; cursor: default }
+@media (prefers-reduced-motion: reduce) { #previews { animation: none } }
+
+:root[data-win-accent] nav .running.focused::after { background: var(--win-accent); box-shadow: 0 0 0 1px #ffffff6e, 0 1px 3px #0007; }
+:root[data-win-light] #cornerClock:not([hidden]) {
+  color: #182234; background: linear-gradient(125deg,#fffffff5,#e2e7f2f2);
+}
+:root[data-win-light] :is(#clockDate,#clockExtra) { color: #445269; }
+:root[data-win-light] nav {
+  background-image: linear-gradient(130deg,#ffffffa6,#eef4ff66); color: #182234;
+}
+:root[data-win-light] .window-card { background: color-mix(in srgb,white 86%,var(--card-bg)); color: #182234; }
+:root[data-win-light] #previews .close { background: #19213814; }
+:root[data-win-light] #previews .close:hover { background: #df4547; color: white; }
+:root[data-win-light] .thumbnail { color: #4a5565; }
+:root[data-win-light] #tip { color: #182234; background: #fffffff2; }
+#cornerClock:hover { border-color: #ffffffab; }

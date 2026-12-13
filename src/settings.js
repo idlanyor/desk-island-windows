@@ -1,4 +1,7 @@
 import { prayerTimes } from "./prayer.js";
+import { GEAR_ICON, PRAYER_ICON } from "./icons.js";
+import "./windows-theme.js";
+import "./windows-tweaks.js";
 import { DEFAULTS, METHODS, BACKGROUNDS, ACCENTS, mergeSettings, prayerParams, tzOffsetHours } from "./settings-defaults.js";
 
 const { invoke, convertFileSrc } = window.__TAURI__.core;
@@ -39,16 +42,90 @@ function save() {
 }
 
 function change(path, value) {
+  if (path === "appearance.accent" || path === "appearance.background") {
+    const option = path === "appearance.accent" ? "syncAccent" : "syncTheme";
+    S.windows[option] = false;
+    document.querySelector('[data-key="windows.' + option + '"]').checked = false;
+  }
   setPath(S, path, value);
   refreshDerived();
   save();
 }
 
-// ---------- tabs ----------
+await window.__TAURI__.event.listen("settings-changed", ({ payload }) => {
+  const hidden = payload.dock?.hideTaskbar;
+  if (typeof hidden === "boolean" && hidden !== S.dock.hideTaskbar) {
+    S.dock.hideTaskbar = hidden;
+    document.querySelector('[data-key="dock.hideTaskbar"]').checked = hidden;
+  }
+});
+$("dockReset").onclick = () => {
+  change("dock", { ...DEFAULTS.dock });
+  fillControls();
+};
+
+// ---------- navigation ----------
+const lineIcon = paths => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${paths}"/></svg>`;
+const tiles = {
+  windows: ["#167cde", lineIcon("M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z")],
+  search: ["#148aff", lineIcon("M10 3a7 7 0 1 0 0 14a7 7 0 1 0 0-14M15 15l6 6")],
+  umum: ["#8390a4", GEAR_ICON],
+  tampilan: ["#8554ef", lineIcon("M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M12 3v18M15 6v12M18 8v8")],
+  dock: ["#148aff", lineIcon("M3 5h18v14H3zM7 15h1m3 0h2m3 0h1")],
+  shortcut: ["#ec536f", lineIcon("M12 3l10 6-10 6L2 9zM3 14l9 6 9-6")],
+  panel: ["#13b5a0", lineIcon("M3 4h18v16H3zM10 4v16M11 12h9")],
+  notif: ["#f24a43", lineIcon("M4 17h16l-2-3V9a6 6 0 0 0-12 0v5zM10 20q2 2 4 0")],
+  lokasi: ["#249edf", lineIcon("M7 18h10a4 4 0 0 0 0-8A6 6 0 0 0 5.5 10 4 4 0 0 0 7 18z")],
+  sholat: ["#24b764", PRAYER_ICON],
+  kalender: ["#f0892a", lineIcon("M3 6h18v15H3zM3 10h18M8 3v5m8-5v5M8 14h1m5 0h1m-7 3h1")],
+  tentang: ["#6075ce", lineIcon("M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M12 11v6m0-10v.5")],
+};
+function tile(key) {
+  const el = document.createElement("span");
+  el.className = "tile";
+  el.style.setProperty("--tile", tiles[key][0]);
+  el.innerHTML = tiles[key][1];
+  return el;
+}
+const tabs = $$(".tab");
+const panelFor = tab => document.querySelector(`[data-panel="${tab.dataset.tab}"]`);
+const query = $("filter");
+function filterTabs() {
+  const term = query.value.trim().toLowerCase();
+  for (const tab of tabs) tab.hidden = !panelFor(tab).textContent.toLowerCase().includes(term);
+  $("noMatch").hidden = tabs.some(tab => !tab.hidden);
+}
+query.oninput = filterTabs;
+query.onkeydown = e => {
+  if (e.key === "Enter") tabs.find(tab => !tab.hidden)?.click();
+};
+document.addEventListener("keydown", e => {
+  if (e.ctrlKey && e.key.toLowerCase() === "f") {
+    e.preventDefault();
+    query.select();
+    query.focus();
+  }
+});
+$("editApps").onclick = () => document.querySelector('[data-tab="shortcut"]').click();
 for (const tab of $$(".tab")) {
+  tab.prepend(tile(tab.dataset.tab));
+  tab.setAttribute("aria-pressed", tab.classList.contains("active"));
   tab.addEventListener("click", () => {
-    $$(".tab").forEach((t) => t.classList.toggle("active", t === tab));
+    const term = query.value.trim().toLowerCase();
+    query.value = "";
+    filterTabs();
+    tabs.forEach(t => {
+      t.classList.toggle("active", t === tab);
+      t.setAttribute("aria-pressed", t === tab);
+    });
     $$("section").forEach((s) => s.classList.toggle("active", s.dataset.panel === tab.dataset.tab));
+    document.querySelector("main").scrollTop = 0;
+    if (tab.dataset.tab === "dock") previewDock();
+    if (term) {
+      const row = [...panelFor(tab).querySelectorAll(".row")].find(r => r.textContent.toLowerCase().includes(term));
+      row?.scrollIntoView({ block: "center" });
+      row?.animate({ backgroundColor: ["#419aff45", "transparent"] }, 1400);
+    }
   });
 }
 
@@ -62,6 +139,7 @@ for (const [key, m] of Object.entries(METHODS)) {
 }
 
 function showRangeValue(input) {
+  input.style.setProperty("--progress", 100 * (input.value - input.min) / (input.max - input.min) + "%");
   const out = input.parentElement.querySelector("output");
   if (out) out.textContent = `${input.value}${out.dataset.unit ?? ""}`;
 }
@@ -104,7 +182,45 @@ for (const el of $$("[data-key]")) {
 }
 
 // ---------- derived UI (depends on several settings) ----------
+function previewClock() {
+  const { clock24, showSeconds } = S.appearance;
+  const now = new Date();
+  document.querySelector("#miniIsland time").textContent = now.toLocaleTimeString("en-US", {
+    hour12: !clock24, hour: "2-digit", minute: "2-digit", second: showSeconds ? "2-digit" : undefined,
+  });
+}
+setInterval(previewClock, 1000);
+
+function previewDock() {
+  const d = S.dock;
+  const box = $("miniDock");
+  box.replaceChildren();
+  box.hidden = !d.enabled;
+  box.parentElement.dataset.align = d.align;
+  box.style.cssText = `--icon:${d.size * .63}px; gap:${d.gap * .63}px; border-radius:${d.radius * .63}px;
+    margin-bottom:${d.offset * .63}px; background-color:${d.color}${Math.round(d.opacity * 2.55).toString(16).padStart(2, "0")}; --zoom:${d.zoom / 100}`;
+  if (d.search || !shortcuts.some(s => s.path)) box.append(tile("search"));
+  for (const app of shortcuts.filter(a => a.path).slice(0, 5)) {
+    if (!app.icon) {
+      const initial = document.createElement("span");
+      initial.className = "tile initial";
+      initial.textContent = Array.from(app.name || app.path)[0].toUpperCase();
+      box.append(initial);
+      continue;
+    }
+    const image = new Image();
+    image.src = app.icon;
+    box.append(image);
+  }
+}
+
 function refreshDerived() {
+  $("dockHideDelay").hidden = !S.dock.autoHide;
+  $("dockBlur").hidden = S.dock.autoHide;
+  $("previewOptions").hidden = S.dock.hover !== "preview";
+  previewClock();
+  $("miniIsland").style.background = BACKGROUNDS[S.appearance.background]?.bg ?? "#000";
+  if (document.querySelector('[data-panel="dock"]').classList.contains("active")) previewDock();
   document.documentElement.style.setProperty("--accent", S.appearance.accent);
   $("customAngles").hidden = S.prayer.method !== "custom";
   $("adzanRow").hidden = S.prayer.sound !== "adzan";

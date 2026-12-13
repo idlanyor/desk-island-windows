@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Desk Island",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "identifier": "app.deskisland.desktop",
   "build": {
     "frontendDist": "../src"
@@ -24,6 +24,23 @@
         "alwaysOnTop": true,
         "skipTaskbar": true,
         "focus": false
+      },
+      {
+        "label": "dock",
+        "title": "Dock · Desk Island",
+        "url": "dock.html",
+        "width": 900,
+        "height": 580,
+        "visible": false,
+        "focus": false,
+        "resizable": false,
+        "maximizable": false,
+        "minimizable": false,
+        "decorations": false,
+        "transparent": true,
+        "shadow": false,
+        "alwaysOnTop": true,
+        "skipTaskbar": true
       },
       {
         "label": "search",

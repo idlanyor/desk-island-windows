@@ -1,13 +1,22 @@
 // Hide the console window in release builds.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod appbar;
+mod backdrop;
 mod clip;
+mod controls;
+mod daily;
+mod display;
+mod dock;
 mod config;
 mod media;
 mod notif;
+mod personalize;
+mod preview;
 mod search;
 mod shell;
 mod stats;
+mod taskbar;
 mod web;
 
 use std::sync::{Arc, Mutex};
@@ -62,9 +71,14 @@ fn place_window(win: &WebviewWindow) -> tauri::Result<()> {
 /// While the window ignores the mouse, the webview cannot see hover events,
 /// so the cursor position is polled here and hover is reported to the frontend.
 fn spawn_hover_watcher(app: AppHandle, state: Arc<IslandState>) {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    let dock_fullscreen = Arc::new(AtomicBool::new(false));
+    dock::spawn(app.clone(), dock_fullscreen.clone());
     thread::spawn(move || {
         let mut was_inside: Option<bool> = None;
         let mut was_ignoring: Option<bool> = None;
+        let mut fullscreen = false;
+        let mut check_display = 0;
         loop {
             thread::sleep(Duration::from_millis(40));
             let Some(win) = app.get_webview_window("main") else { continue };
@@ -74,9 +88,22 @@ fn spawn_hover_watcher(app: AppHandle, state: Arc<IslandState>) {
                 continue;
             };
             let r = *state.hit.lock().unwrap();
+            if check_display == 0 {
+                if let Ok(Some(m)) = win.primary_monitor() {
+                    fullscreen = app.state::<dock::Layout>().hide_fullscreen() && display::fullscreen(&m);
+                    dock_fullscreen.store(fullscreen, Ordering::Relaxed);
+                    display::visible(&win, !fullscreen);
+                    if let Ok(size) = win.outer_size() {
+                        let x = m.position().x + (m.size().width as i32 - size.width as i32) / 2;
+                        let target = PhysicalPosition::new(x, m.position().y);
+                        if pos != target { let _ = win.set_position(target); }
+                    }
+                }
+            }
+            check_display = (check_display + 1) % 6;
             let lx = (cur.x - pos.x as f64) / scale;
             let ly = (cur.y - pos.y as f64) / scale;
-            let inside = lx >= r.x && lx <= r.x + r.w && ly >= r.y && ly <= r.y + r.h;
+            let inside = !fullscreen && lx >= r.x && lx <= r.x + r.w && ly >= r.y && ly <= r.y + r.h;
 
             let ignore = !(inside && r.interactive);
             if was_ignoring != Some(ignore) {
@@ -92,6 +119,9 @@ fn spawn_hover_watcher(app: AppHandle, state: Arc<IslandState>) {
 }
 
 fn main() {
+    if taskbar::run_guard() {
+        return;
+    }
     use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
 
     let state = Arc::new(IslandState::default());
@@ -114,6 +144,9 @@ fn main() {
             None,
         ))
         .manage(state.clone())
+        .manage(dock::Layout::default())
+        .manage(controls::Controls::default())
+        .manage(preview::Previews::default())
         .manage(search_state.clone())
         // The launcher hides as soon as it loses focus (click elsewhere, Alt+Tab).
         .on_window_event(|window, event| {
@@ -125,6 +158,29 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             set_hit_rect,
+            dock::dock_layout,
+            dock::dock_search,
+            controls::controls_panel,
+            controls::radio_status,
+            controls::radio_switch,
+            controls::screen_level,
+            controls::dim_screen,
+            controls::reveal_tray,
+            controls::power_action,
+            backdrop::dock_wallpaper,
+            personalize::windows_style,
+            personalize::windows_tweaks,
+            personalize::apply_windows_tweaks,
+            preview::preview_clear,
+            preview::preview_list,
+            preview::preview_show,
+            preview::preview_action,
+            preview::dock_running,
+            preview::dock_activate,
+            taskbar::hide_taskbar,
+            daily::drag_item,
+            daily::copy_item,
+            daily::download_status,
             config::get_shortcuts,
             config::launch,
             config::open_app,
@@ -154,7 +210,8 @@ fn main() {
             let settings = MenuItem::with_id(app, "settings", "Pengaturan…", true, None::<&str>)?;
             let folder = MenuItem::with_id(app, "folder", "Buka folder pengaturan", true, None::<&str>)?;
             let quit = MenuItem::with_id(app, "quit", "Keluar", true, None::<&str>)?;
-            let menu = Menu::with_items(app, &[&settings, &folder, &quit])?;
+            let restore = MenuItem::with_id(app, "restore", "Tampilkan taskbar Windows", true, None::<&str>)?;
+            let menu = Menu::with_items(app, &[&settings, &folder, &restore, &quit])?;
             TrayIconBuilder::new()
                 .icon(app.default_window_icon().unwrap().clone())
                 .tooltip("Desk Island")
@@ -167,6 +224,9 @@ fn main() {
                     }
                     "folder" => {
                         config::open_config_dir(app.clone());
+                    }
+                    "restore" => {
+                        let _ = taskbar::hide_taskbar(app.clone(), false);
                     }
                     "quit" => app.exit(0),
                     _ => {}
@@ -181,12 +241,20 @@ fn main() {
             }
 
             stats::spawn(app.handle().clone());
+            personalize::watch(app.handle().clone());
             clip::spawn_watcher(app.handle().clone());
             notif::spawn_watcher(app.handle().clone());
             media::spawn_watcher(app.handle().clone());
             spawn_hover_watcher(app.handle().clone(), state.clone());
             Ok(())
         })
-        .run(tauri::generate_context!())
-        .expect("error while running Desk Island");
+        .build(tauri::generate_context!())
+        .expect("error while building Desk Island")
+        .run(|app, event| {
+            if matches!(event, tauri::RunEvent::ExitRequested { .. }) {
+                if let Some(hwnd) = app.get_webview_window("dock").and_then(|w| w.hwnd().ok()) {
+                    appbar::remove(hwnd.0 as isize);
+                }
+            }
+        });
 }

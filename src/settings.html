@@ -10,29 +10,64 @@
   <div class="app">
     <nav class="side">
       <div class="brand"><span class="pill"></span>Desk Island</div>
+      <label class="filter">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+        <input id="filter" type="search" aria-label="Cari pengaturan" placeholder="Cari pengaturan" />
+      </label>
       <button class="tab active" data-tab="umum">Umum</button>
+      <button class="tab" data-tab="windows">Windows</button>
+      <button class="tab" data-tab="tampilan">Tampilan</button>
+      <button class="tab" data-tab="dock">Dock</button>
+      <button class="tab" data-tab="shortcut">Shortcut</button>
+      <button class="tab" data-tab="panel">Panel</button>
+      <button class="tab" data-tab="notif">Notifikasi &amp; Media</button>
       <button class="tab" data-tab="lokasi">Lokasi &amp; Cuaca</button>
       <button class="tab" data-tab="sholat">Jadwal Sholat</button>
       <button class="tab" data-tab="kalender">Kalender</button>
-      <button class="tab" data-tab="panel">Panel</button>
-      <button class="tab" data-tab="notif">Notifikasi &amp; Media</button>
-      <button class="tab" data-tab="tampilan">Tampilan</button>
-      <button class="tab" data-tab="shortcut">Shortcut</button>
       <button class="tab" data-tab="tentang">Tentang</button>
-      <div class="saved" id="saved">Tersimpan ✓</div>
+      <small id="noMatch" hidden>Tidak ada pengaturan yang cocok.</small>
+      <div class="saved" id="saved" role="status"></div>
     </nav>
 
     <main>
+      <section data-panel="windows">
+        <h1>Windows</h1>
+        <p class="lead">Atur cara Desk Island mengikuti desktop kamu.</p>
+        <div class="card">
+          <label class="row"><div><b>Sembunyikan saat layar penuh</b><small>Island dan Dock menghilang saat game atau video memenuhi layar utama.</small></div><input type="checkbox" class="switch" data-key="windows.hideFullscreen" /></label>
+          <label class="row"><div><b>Ikuti tema Windows</b><small>Dock mengikuti tema sistem. Island, pencarian, dan Pengaturan mengikuti tema aplikasi.</small></div><input type="checkbox" class="switch" data-key="windows.syncTheme" /></label>
+          <label class="row"><div><b>Ikuti warna aksen Windows</b><small>Memilih warna sendiri di Tampilan akan mematikan sinkronisasi warna.</small></div><input type="checkbox" class="switch" data-key="windows.syncAccent" /></label>
+        </div>
+        <h2>Kontrol Windows</h2>
+        <div class="btns">
+          <button class="btn" data-windows="dateandtime">Waktu</button>
+          <button class="btn" data-windows="sound">Suara</button>
+          <button class="btn" data-windows="network-status">Jaringan</button>
+          <button class="btn" data-windows="powersleep">Daya</button>
+        </div>
+        <h2>Windows Tweaks</h2>
+        <div class="card">
+          <div class="row"><small>Perubahan ini berlaku untuk akun Windows kamu. Nilai registry awal disimpan di windows-backup.json sebelum diterapkan. Pulihkan hanya mengembalikan opsi yang pernah kamu ubah di sini.</small></div>
+          <label class="row"><b>Tema terang aplikasi</b><input type="checkbox" class="switch" data-tweak="apps" disabled /></label>
+          <label class="row"><b>Tema terang sistem</b><input type="checkbox" class="switch" data-tweak="system" disabled /></label>
+          <label class="row"><b>Efek transparansi Windows</b><input type="checkbox" class="switch" data-tweak="transparency" disabled /></label>
+          <div class="row col">
+            <div class="btns"><button class="btn primary" id="winApply" disabled>Terapkan ke Windows</button><button class="btn" id="winRestore" disabled>Pulihkan</button><button class="btn" id="winReload">Muat ulang</button></div>
+            <small id="winStatus" role="status"></small>
+          </div>
+        </div>
+      </section>
       <!-- ================= UMUM ================= -->
       <section data-panel="umum" class="active">
         <h1>Umum</h1>
+        <div class="scene" aria-hidden="true"><div id="miniIsland"><time></time><span></span><i></i></div></div>
         <div class="card">
           <label class="row">
             <div><b>Jalankan saat Windows menyala</b><small>Desk Island otomatis aktif setiap kali kamu login.</small></div>
             <input type="checkbox" class="switch" id="autostart" />
           </label>
           <div class="row">
-            <div><b>Pencarian cepat</b><small>Cari app, file &amp; folder, hitungan, konversi satuan, pengaturan Windows, atau web. Muncul di monitor tempat kursor berada.</small></div>
+            <div><b>Pencarian cepat</b><small>Cari aplikasi dan file, lakukan hitungan, atau telusuri web.</small></div>
             <span class="badge"><kbd>Alt</kbd> + <kbd>Space</kbd></span>
           </div>
         </div>
@@ -316,9 +351,51 @@
       </section>
 
       <!-- ================= SHORTCUT ================= -->
+      <section data-panel="dock">
+        <h1>Dock</h1>
+        <div class="scene dock-scene" aria-hidden="true"><div id="miniDock"></div></div>
+        <p class="dock-links"><button id="editApps">Atur shortcut ›</button><button id="dockReset">Pulihkan default</button></p>
+        <div class="card">
+          <label class="row"><b>Tampilkan Dock</b><input type="checkbox" class="switch" data-key="dock.enabled" /></label>
+          <label class="row"><div><b>Sembunyikan taskbar Windows</b><small>Hanya saat Dock aktif di layar utama.</small></div><input type="checkbox" class="switch" data-key="dock.hideTaskbar" /></label>
+          <label class="row"><div><b>Sembunyikan Dock otomatis</b><small>Arahkan kursor ke tepi bawah untuk menampilkan Dock.</small></div><input type="checkbox" class="switch" data-key="dock.autoHide" /></label>
+          <label class="row" id="dockBlur"><div><b>Blur latar Dock</b><small>Buramkan wallpaper saat jendela aplikasi menyentuh batas atas Dock.</small></div><input type="checkbox" class="switch" data-key="dock.blur" /></label>
+          <label class="row" id="dockHideDelay"><b>Jeda sebelum sembunyi</b><div class="range"><input type="range" min="200" max="2000" step="100" data-key="dock.hideDelay" /><output data-unit=" ms"></output></div></label>
+          <div class="row"><b>Posisi</b><div class="seg" data-key="dock.align"><button value="left">Kiri</button><button value="center">Tengah</button><button value="right">Kanan</button></div></div>
+        </div>
+        <h2>Tampilan</h2>
+        <div class="card">
+          <label class="row"><b>Ukuran ikon</b><div class="range"><input type="range" min="32" max="68" data-key="dock.size" /><output data-unit=" px"></output></div></label>
+          <label class="row"><b>Jarak antarikon</b><div class="range"><input type="range" min="4" max="24" data-key="dock.gap" /><output data-unit=" px"></output></div></label>
+          <label class="row"><b>Jarak dari bawah</b><div class="range"><input type="range" min="0" max="48" data-key="dock.offset" /><output data-unit=" px"></output></div></label>
+          <label class="row"><b>Sudut membulat</b><div class="range"><input type="range" min="0" max="46" data-key="dock.radius" /><output data-unit=" px"></output></div></label>
+          <label class="row"><b>Warna latar</b><input type="color" data-key="dock.color" /></label>
+          <label class="row"><b>Opasitas latar</b><div class="range"><input type="range" min="0" max="100" data-key="dock.opacity" /><output data-unit="%"></output></div></label>
+          <label class="row"><b>Pembesaran ikon</b><div class="range"><input type="range" min="100" max="170" data-key="dock.zoom" /><output data-unit="%"></output></div></label>
+        </div>
+        <h2>Saat ikon disorot</h2>
+        <div class="card">
+          <label class="row"><b>Tampilkan</b><select data-key="dock.hover"><option value="preview">Pratinjau jendela</option><option value="name">Nama aplikasi</option><option value="off">Nonaktif</option></select></label>
+          <div id="previewOptions">
+            <label class="row"><b>Lebar pratinjau</b><div class="range"><input type="range" min="160" max="320" step="10" data-key="dock.previewWidth" /><output data-unit=" px"></output></div></label>
+            <label class="row"><b>Jeda sebelum muncul</b><div class="range"><input type="range" min="0" max="1200" step="50" data-key="dock.previewDelay" /><output data-unit=" ms"></output></div></label>
+            <label class="row"><b>Opasitas latar</b><div class="range"><input type="range" min="35" max="100" data-key="dock.previewOpacity" /><output data-unit="%"></output></div></label>
+            <label class="row"><b>Sudut membulat</b><div class="range"><input type="range" min="0" max="24" data-key="dock.previewRadius" /><output data-unit=" px"></output></div></label>
+          </div>
+        </div>
+        <h2>Jam, tombol, dan animasi</h2>
+        <div class="card">
+          <label class="row"><div><b>Jam dan tanggal di kiri bawah</b><small>Format waktu dan detik mengikuti pengaturan di tab Umum.</small></div><input type="checkbox" class="switch" data-key="dock.clock" /></label>
+          <label class="row"><div><b>Pusat Kontrol di kanan bawah</b><small>Jaringan, suara, layar, media, tray Windows, dan daya.</small></div><input type="checkbox" class="switch" data-key="dock.controls" /></label>
+          <label class="row"><b>Pencarian</b><input type="checkbox" class="switch" data-key="dock.search" /></label>
+          <label class="row"><div><b>Aplikasi yang sedang berjalan</b><small>Tampilkan aplikasi di luar daftar shortcut. Titik menandai aplikasi terbuka, garis menandai aplikasi aktif.</small></div><input type="checkbox" class="switch" data-key="dock.running" /></label>
+          <label class="row"><b>Animasi saat diklik</b><input type="checkbox" class="switch" data-key="dock.bounce" /></label>
+        </div>
+      </section>
       <section data-panel="shortcut">
         <h1>Shortcut</h1>
-        <p class="lead">App yang muncul di baris bawah island. Urutkan dengan panah, klik ikon folder untuk memilih file.</p>
+        <p class="lead">Shortcut muncul di island dan Dock. Urutkan dengan panah, klik ikon folder untuk memilih file.</p>
+        </div>
         <div class="card sc-editor" id="scEditor"></div>
         <div class="btns">
           <button class="btn primary" id="scAdd">+ Tambah shortcut</button>
@@ -329,7 +406,7 @@
       <section data-panel="tentang">
         <h1>Tentang</h1>
         <div class="card">
-          <div class="row"><div><b>Desk Island</b><small>Versi 0.1.0 · dibuat dengan Tauri</small></div></div>
+          <div class="row"><div><b>Desk Island</b><small>Versi 0.2.0 · dibuat dengan Tauri</small></div></div>
           <div class="row">
             <div><b>Folder pengaturan</b><small>settings.json, shortcuts.json, dan adzan.mp3</small></div>
             <button class="btn" id="openFolder2">Buka folder</button>

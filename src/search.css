@@ -107,3 +107,10 @@ kbd {
 .foot.hide { display: none; }
 
 .toast { color: var(--accent); }
+
+:root[data-win-accent] { --accent: var(--win-accent) !important; }
+:root[data-win-light] {
+  --panel: #f9fbff !important; --bg: white; --fg: #1a2330; --muted: #566078;
+  --line: #d4dae6; --sel: #dde7f4; color-scheme: light;
+}
+:root[data-win-light] .item .ico.sym { color: var(--fg); background: var(--sel); }

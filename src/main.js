@@ -1,10 +1,11 @@
 ﻿import { prayerTimes } from "./prayer.js";
 import {
-  TIME_ICONS, PRAYER_ICON, GEAR_ICON, MEDIA_ICONS, CLIP_ICON, ETHERNET_ICON, OFFLINE_ICON,
+  TIME_ICONS, PRAYER_ICON, GEAR_ICON, MEDIA_ICONS, ETHERNET_ICON, OFFLINE_ICON,
   volumeIcon, wifiIcon, batteryIcon, weatherInfo,
 } from "./icons.js";
 import { BACKGROUNDS, HOLIDAY_ICS, mergeSettings, prayerParams, tzOffsetHours, isIgnored } from "./settings-defaults.js";
 import { parseICS, occurrences } from "./ics.js";
+import "./windows-theme.js";
 
 const { invoke, convertFileSrc } = window.__TAURI__.core;
 const { listen } = window.__TAURI__.event;
@@ -74,15 +75,18 @@ function applySize() {
 // ---------- reveal / hide ----------
 let revealTimer = null;
 let hideTimer = null;
+let hovering = false;
+let dailyBusy = false;
 
 function onHover(inside) {
+  hovering = inside;
   clearTimeout(revealTimer);
   clearTimeout(hideTimer);
   if (inside) {
     if (isOpen) return;
     if (peeking) setOpen(true); // already visible: open right away
     else revealTimer = setTimeout(() => setOpen(true), S.behavior.revealDelay);
-  } else if (isOpen) {
+  } else if (isOpen && !dailyBusy) {
     hideTimer = setTimeout(() => setOpen(false), S.behavior.hideDelay);
   }
 }
@@ -92,13 +96,21 @@ function setOpen(open) {
   island.classList.toggle("open", open);
   if (open) {
     // The full panel replaces the peek (a playing adzan keeps playing).
+    const showLive = peeking?.activity;
     if (peeking) stopPeek(false);
+    if (showLive) daily.show("live");
     renderNoticeTimes();
     loadShortcuts();
     applySize();
   } else {
+    daily.show(null);
     setMonthMode(false); // also re-applies size
     if (peekQueue.length) setTimeout(nextPeek, 450);
+    else if (daily.current()) {
+      const item = daily.current();
+      enqueuePeek({ app: "Live Activities", activity: true, transfer: true,
+        title: item.label, body: item.path.split(/[\\/]/).pop(), progress: item.percent, duration: 5000 });
+    }
   }
 }
 
@@ -541,15 +553,16 @@ function emptyRow(text) {
 
 // ---------- clipboard history (memory only) ----------
 const MAX_CLIPS = 25;
-const clips = []; // { text, at }
+const clips = []; // Newest first, including pinned items.
 
 listen("clipboard", ({ payload: text }) => {
   if (DEMO) return;
   if (!S.panel.clipboard) return;
   const i = clips.findIndex((c) => c.text === text);
-  if (i >= 0) clips.splice(i, 1); // re-copied: move to top
-  clips.unshift({ text, at: new Date() });
-  clips.length = Math.min(clips.length, MAX_CLIPS);
+  const pinned = clips[i]?.pinned ?? false;
+  if (i >= 0) clips.splice(i, 1);
+  clips.unshift({ text, at: new Date(), pinned });
+  if (clips.length > MAX_CLIPS) clips.splice(clips.findLastIndex(c => !c.pinned), 1);
   renderClips();
 });
 
@@ -558,15 +571,28 @@ function renderClips() {
   list.replaceChildren();
   $("clipCount").textContent = clips.length || "";
   if (!clips.length) list.appendChild(emptyRow("Teks yang kamu salin akan muncul di sini."));
-  clips.forEach((c, i) => {
+  const ordered = [...clips.filter(c => c.pinned), ...clips.filter(c => !c.pinned)];
+  ordered.forEach(c => {
     const row = document.createElement("div");
     row.className = "n-item clip-item";
     row.title = c.text.length > 400 ? `${c.text.slice(0, 400)}…` : c.text;
     row.tabIndex = 0;
 
-    const ico = document.createElement("span");
+    const ico = document.createElement("button");
     ico.className = "clip-ico";
-    ico.innerHTML = CLIP_ICON; // trusted constant
+    ico.title = c.pinned ? "Lepas sematan" : "Sematkan selama aplikasi berjalan";
+    ico.setAttribute("aria-label", ico.title);
+    ico.setAttribute("aria-pressed", String(!!c.pinned));
+    ico.textContent = c.pinned ? "★" : "☆";
+    ico.addEventListener("click", e => {
+      e.stopPropagation();
+      if (!c.pinned && clips.filter(item => item.pinned).length >= MAX_CLIPS - 1) {
+        flashFeed("Lepas satu sematan dulu");
+        return;
+      }
+      c.pinned = !c.pinned;
+      renderClips();
+    });
 
     const text = document.createElement("span");
     text.className = "clip-text";
@@ -582,7 +608,7 @@ function renderClips() {
     del.title = "Hapus dari riwayat";
     del.addEventListener("click", (e) => {
       e.stopPropagation();
-      clips.splice(i, 1);
+      clips.splice(clips.indexOf(c), 1);
       renderClips();
     });
 
@@ -690,6 +716,7 @@ function setArt(el, thumb) {
 }
 
 function showVolume(v, muted) {
+  $("stSound").innerHTML = volumeIcon(v, muted);
   $("mVol").value = v;
   $("mVol").style.setProperty("--v", `${v}%`);
   $("mVolVal").textContent = muted ? "–" : v;
@@ -1161,6 +1188,7 @@ $("calGrid").addEventListener("click", (e) => {
 });
 
 // ---------- connection & battery ----------
+$("stSound").innerHTML = volumeIcon(60, false);
 listen("status", ({ payload: st }) => {
   if (!live(st)) return;
   const net = $("stNet");
@@ -1349,6 +1377,28 @@ function startDemo() {
 }
 
 // ---------- start ----------
+import { initDaily } from "./daily.js";
+const daily = initDaily({
+  resize: applySize,
+  reveal() { if (!isOpen) setOpen(true); },
+  hold(busy) {
+    dailyBusy = busy;
+    clearTimeout(hideTimer);
+    if (!busy && !hovering) onHover(false);
+  },
+  notify(activity) {
+    if (!isOpen) enqueuePeek({ ...activity, activity: true, duration: 3200 });
+  },
+  updatePeek(item) {
+    if (!peeking?.transfer) return;
+    if (!item) return stopPeek(false);
+    $("peekTitle").textContent = item.label;
+    $("peekBar").hidden = item.percent == null;
+    $("peekBody").textContent = item.percent == null ? item.path.split(/[\\/]/).pop() : "";
+    $("peekBarFill").style.width = (item.percent || 0) + "%";
+    applySize();
+  },
+});
 applySettings(await invoke("get_settings").catch(() => ({})));
 tick();
 loadShortcuts();
