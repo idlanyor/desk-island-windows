@@ -22,3 +22,11 @@ export function dockItems(pins, running, previous, showRunning) {
   }
   return items;
 }
+
+// Vertical rhythm of the macOS-style bar: a little air above the icon and
+// room below it for the running dot. Shared by the Dock, previews and controls.
+export function metrics(size) {
+  const top = Math.round(size * 0.08) + 2;
+  const lift = top + 3;
+  return { top, lift, bar: size + top + lift };
+}

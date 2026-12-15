@@ -1,4 +1,4 @@
-﻿import { prayerTimes } from "./prayer.js";
+import { prayerTimes } from "./prayer.js";
 import {
   TIME_ICONS, PRAYER_ICON, GEAR_ICON, MEDIA_ICONS, ETHERNET_ICON, OFFLINE_ICON,
   volumeIcon, wifiIcon, batteryIcon, weatherInfo,
@@ -744,6 +744,9 @@ function volumeHud(v, muted) {
     duration: VOLUME_HUD_MS,
   });
 }
+
+// The Dock shows its own volume HUD by the cursor when it changes the volume.
+listen("dock-volume", () => { volSetAt = Date.now(); });
 
 listen("media", ({ payload: m }) => {
   if (!live(m)) return;

@@ -99,6 +99,95 @@ pub fn open_config_dir(app: AppHandle) -> bool {
     shell::launch(&dir.to_string_lossy(), None)
 }
 
+/// Pinned copies of dropped shortcuts, like Windows keeps its own copies in
+/// `User Pinned\TaskBar`: the Dock keeps working if the original is deleted.
+fn pinned_dir(app: &AppHandle) -> PathBuf {
+    config_dir(app).join("pinned")
+}
+
+/// A file name in `dir` for `stem.ext` that is not taken yet.
+fn free_name(dir: &std::path::Path, stem: &str, ext: &str) -> PathBuf {
+    let clean: String = stem
+        .chars()
+        .map(|c| if r#"<>:"/\|?*"#.contains(c) || c.is_control() { '_' } else { c })
+        .collect();
+    let stem = if clean.trim().is_empty() { "Shortcut".into() } else { clean };
+    (1..)
+        .map(|n| match n {
+            1 => dir.join(format!("{stem}.{ext}")),
+            n => dir.join(format!("{stem} ({n}).{ext}")),
+        })
+        .find(|p| !p.exists())
+        .unwrap()
+}
+
+#[derive(Serialize)]
+pub struct PinnedLink {
+    path: String,
+    target: Option<String>,
+}
+
+/// Copies a dropped .lnk or .url into the pinned folder and returns the copy,
+/// with the program it points at (to avoid pinning the same app twice).
+#[tauri::command]
+pub fn dock_pin_link(app: AppHandle, window: tauri::WebviewWindow, path: String) -> Result<PinnedLink, String> {
+    if window.label() != "dock" {
+        return Err("dock only".into());
+    }
+    let source = PathBuf::from(&path);
+    let ext = source
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(str::to_ascii_lowercase)
+        .filter(|e| e == "lnk" || e == "url")
+        .ok_or("not a shortcut")?;
+    let dir = pinned_dir(&app);
+    fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let stem = source.file_stem().and_then(|s| s.to_str()).unwrap_or("Shortcut");
+    let copy = free_name(&dir, stem, &ext);
+    fs::copy(&source, &copy).map_err(|e| e.to_string())?;
+    let copy = copy.to_string_lossy().into_owned();
+    let target = if ext == "lnk" {
+        let link = copy.clone();
+        shell::with_com(move || crate::preview::resolve_link(&link))
+    } else {
+        None
+    };
+    Ok(PinnedLink { path: copy, target })
+}
+
+/// Deletes a pinned copy once it leaves the Dock. Anything outside the
+/// pinned folder (the user's own files) is never touched.
+#[tauri::command]
+pub fn dock_unpin_link(app: AppHandle, path: String) {
+    let dir = pinned_dir(&app);
+    let file = PathBuf::from(&path);
+    let inside = file
+        .parent()
+        .and_then(|p| p.canonicalize().ok())
+        .zip(dir.canonicalize().ok())
+        .is_some_and(|(parent, dir)| parent == dir);
+    if inside {
+        let _ = fs::remove_file(file);
+    }
+}
+
+#[cfg(test)]
+mod pin_tests {
+    use super::free_name;
+
+    #[test]
+    fn picks_a_free_sanitised_name() {
+        let dir = std::env::temp_dir().join(format!("desk-island-pin-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let first = free_name(&dir, "Corel: DRAW?", "lnk");
+        assert_eq!(first.file_name().unwrap(), "Corel_ DRAW_.lnk");
+        std::fs::write(&first, b"").unwrap();
+        assert_eq!(free_name(&dir, "Corel: DRAW?", "lnk").file_name().unwrap(), "Corel_ DRAW_ (2).lnk");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+}
+
 #[tauri::command]
 pub fn save_shortcuts(app: AppHandle, list: Vec<Shortcut>) -> Result<(), String> {
     let file = config_dir(&app).join("shortcuts.json");

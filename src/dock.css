@@ -1,78 +1,86 @@
-﻿* { box-sizing: border-box }
+* { box-sizing: border-box }
 body { margin: 0; overflow: hidden; user-select: none; font: 13px "Segoe UI", sans-serif; color: white }
 #backdrop {
+  /* Blurred wallpaper, clipped to the Dock shape by dock.js (clip-path). */
   position: fixed; inset: auto 0 0; pointer-events: none; overflow: hidden;
-  background: linear-gradient(#252936bc, #181b24de);
+  background: linear-gradient(#2a2a2ecc, #1c1c1fdd);
   opacity: 0; transition: opacity .18s ease-out;
 }
 #backdrop.visible { opacity: 1 }
 #backdrop canvas {
-  display: block; width: 100%; height: 100%; opacity: .76;
-}
-#backdrop::after {
-  content: ""; position: absolute; inset: 0;
-  background: linear-gradient(#090d173d, #11162314 44%, #0a0d171f);
+  display: block; width: 100%; height: 100%; opacity: .9;
+  filter: saturate(1.8) brightness(.92);
 }
 nav {
   position: fixed; bottom: var(--offset); width: max-content;
-  display: flex; align-items: center; padding: 0 10px; height: calc(var(--size) + 24px);
-  border-radius: var(--radius); border: 1px solid #ffffff61;
-  background-image: linear-gradient(160deg, #ffffff21, transparent 55%, #0001);
-  transition: translate .18s ease-out;
-  box-shadow: inset 0 1px 1px #ffffff38, inset 0 -1px 2px #0002, 0 4px 10px #0003;
+  display: flex; align-items: stretch; padding: 0 var(--pad); height: var(--bar);
+  border-radius: var(--radius);
+  border: .5px solid #ffffff2e;
+  box-shadow: 0 0 0 .5px #0000008c, inset 0 .5px 0 #ffffff26, 0 10px 30px #00000059;
+  transition: translate .26s cubic-bezier(.3,.7,.2,1);
 }
 nav.away, nav.away + #cornerClock { translate: 0 200px }
 #cornerClock:not([hidden]) {
-  position: fixed; left: 12px; bottom: var(--clock-bottom); cursor: pointer;
-  display: flex; align-items: center; gap: 10px; height: 54px; padding: 0 13px 0 8px;
-  width: 174px; border-radius: var(--radius); border: 1px solid #ffffff36;
-  background: linear-gradient(115deg, #363e50ec, #191d28ed);
-  box-shadow: inset 0 1px #ffffff10, 0 3px 9px #0003;
-  transition: translate .18s ease-out;
+  /* No container: it sits straight on the wallpaper, as tall as the Dock. */
+  position: fixed; left: 12px; bottom: var(--clock-bottom); height: var(--clock-height); cursor: pointer;
+  display: flex; align-items: center; gap: 9px; padding: 0 14px 0 calc(var(--clock-height) * .13);
+  width: 174px; border-radius: var(--radius); color: #fff;
+  text-shadow: 0 1px 2px #00000080, 0 0 8px #00000047;
+  transition: translate .26s cubic-bezier(.3,.7,.2,1), background-color .15s;
+  font-family: "SF Pro Display", "Segoe UI Variable Display", "Segoe UI", sans-serif;
 }
-#cornerClock svg { width: 37px; height: 37px; filter: drop-shadow(0 1px 2px #0004) }
-#cornerClock time { display: flex; align-items: baseline; font-variant-numeric: tabular-nums; line-height: 1.12 }
-#clockTime { font-size: 21px; font-weight: 600; letter-spacing: -.5px }
-#clockExtra { color: #c0ccdf; font-size: 13px; font-weight: 500; white-space: pre }
-#clockDate { margin-top: 2px; color: #d2d9e6; font-size: 11.5px; white-space: nowrap }
+#cornerClock svg {
+  width: calc(var(--clock-height) * .68); height: calc(var(--clock-height) * .68); flex: none;
+  filter: drop-shadow(0 1px 1.5px #00000059);
+}
+#cornerClock > div { min-width: 0 }
+#cornerClock time { display: flex; align-items: baseline; font-variant-numeric: tabular-nums; line-height: 1.1 }
+#clockTime { font-size: 20px; font-weight: 600; letter-spacing: -.4px }
+#clockExtra { color: #ffffffb3; font-size: 12.5px; font-weight: 500; white-space: pre }
+#clockDate { margin-top: 1px; color: #ffffffd9; font-size: 11.5px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
 nav button {
-  position: relative; display: grid; place-items: center; width: var(--pitch); height: 100%;
-  border: 0; background: none; padding: 0; color: inherit; border-radius: 15px;
+  position: relative; display: flex; align-items: flex-end; justify-content: center;
+  flex: none; width: var(--pitch); height: 100%; padding: 0 0 var(--lift);
+  border: 0; background: none; color: inherit; border-radius: 12px;
 }
 button:focus-visible { outline: 2px solid #b1dfff; outline-offset: -3px }
 .tile {
-  display: grid; place-items: center; width: var(--size); height: var(--size);
-  border-radius: 25%; font: 600 25px "Segoe UI"; pointer-events: none;
-  filter: drop-shadow(0 2px 2px #0004);
-  will-change: transform;
-  transform-origin: bottom center;
-  transform: translateY(-1px);
-  transition: transform .15s ease;
+  display: grid; place-items: center; flex: none; width: var(--size); height: var(--size);
+  border-radius: 22.5%; font: 600 calc(var(--size) * .5) "Segoe UI";
+  filter: drop-shadow(0 1px 1.5px #0000004d);
+  will-change: transform; transform-origin: bottom center;
 }
-nav button:is(.over, :focus-visible) { z-index: 1 }
-nav button:is(.over, :focus-visible) .tile { transform: translateY(-1px) scale(var(--zoom, 1)) }
 .tile img, svg { width: 100%; height: 100%; object-fit: contain }
-button:active .tile { filter: brightness(.72) }
+/* The (scaled) tile takes the hit, so the top of a magnified icon that rises
+   above the bar still clicks and drags its button. Its contents don't. */
+.tile > * { pointer-events: none }
+nav button:active .tile { filter: brightness(.6) drop-shadow(0 1px 1.5px #0000004d) }
 .search, .letter {
-  background: linear-gradient(#52d9ff, #0064ed); box-shadow: inset 0 1px 2px #fff9;
+  background: linear-gradient(#5ac8fa, #0a6cff); box-shadow: inset 0 .5px 1px #ffffffb3;
 }
+.letter { background: linear-gradient(#bf9cff, #6b4ce0) }
+.trash { border-radius: 0 }
+/* macOS: a single small dot, open or focused alike. */
 nav .running::after {
-  content: ""; position: absolute; bottom: 3px; width: 5px; height: 5px;
-  background: #fff; border-radius: 5px; box-shadow: 0 1px 3px #000c, 0 0 0 1px #0004;
-  transition: width .15s ease;
+  content: ""; position: absolute; bottom: calc((var(--lift) - 4px) / 2); left: calc(50% - 2px);
+  width: 4px; height: 4px; border-radius: 50%; background: #ffffffd9;
 }
-nav .running.focused::after { width: 17px; height: 4px; bottom: 4px; }
-.letter { background: linear-gradient(#b399ff, #6546db) }
-.more { width: 24px; font-size: 24px }
+nav hr {
+  flex: none; align-self: center; width: 1px; height: calc(var(--size) * .86);
+  margin: 0 calc(var(--gap) / 2 + 3px); border: 0; background: #ffffff38;
+}
+.more { width: 24px; font-size: 24px; padding: 0; align-items: center }
 #tip {
-  position: fixed; bottom: 109px; transform: translateX(-50%);
+  /* Positioned above the (magnified) icon by dock.js every frame. */
+  position: fixed; transform: translateX(-50%);
   white-space: nowrap; max-width: 85vw; overflow: hidden; text-overflow: ellipsis;
-  border-radius: 9px; padding: 5px 11px; background: #24252cf2;
-  border: 1px solid #ffffff38; box-shadow: 0 2px 6px #0003; pointer-events: none;
+  border-radius: 7px; padding: 3px 10px 4px; font-size: 13px; color: #ffffffeb;
+  background: #282829eb; border: .5px solid #ffffff2e;
+  box-shadow: 0 0 0 .5px #00000080, 0 4px 12px #0005; pointer-events: none;
 }
 @media (prefers-reduced-motion: reduce) {
   /* Keep the selected magnification, but apply it instantly. */
-  nav, .tile, nav .running::after, #cornerClock:not([hidden]), #backdrop { transition: none }
+  nav, #cornerClock:not([hidden]), #backdrop { transition: none }
 }
 
 #previews {
@@ -118,17 +126,87 @@ nav .running.focused::after { width: 17px; height: 4px; bottom: 4px; }
 #previews > button:disabled { opacity: .4; cursor: default }
 @media (prefers-reduced-motion: reduce) { #previews { animation: none } }
 
-:root[data-win-accent] nav .running.focused::after { background: var(--win-accent); box-shadow: 0 0 0 1px #ffffff6e, 0 1px 3px #0007; }
-:root[data-win-light] #cornerClock:not([hidden]) {
-  color: #182234; background: linear-gradient(125deg,#fffffff5,#e2e7f2f2);
-}
-:root[data-win-light] :is(#clockDate,#clockExtra) { color: #445269; }
 :root[data-win-light] nav {
-  background-image: linear-gradient(130deg,#ffffffa6,#eef4ff66); color: #182234;
+  color: #1d1d1f; border-color: #0000001a;
+  box-shadow: 0 0 0 .5px #0000001f, inset 0 .5px 0 #ffffffb3, 0 10px 30px #0003;
 }
+:root[data-win-light] #backdrop { background: linear-gradient(#f4f4f6cc, #e8e8ecdd) }
+:root[data-win-light] #backdrop canvas { filter: saturate(1.8) brightness(1.15) }
+:root[data-win-light] nav .running::after { background: #000000b3 }
+:root[data-win-light] nav hr { background: #0000002e }
 :root[data-win-light] .window-card { background: color-mix(in srgb,white 86%,var(--card-bg)); color: #182234; }
 :root[data-win-light] #previews .close { background: #19213814; }
 :root[data-win-light] #previews .close:hover { background: #df4547; color: white; }
 :root[data-win-light] .thumbnail { color: #4a5565; }
-:root[data-win-light] #tip { color: #182234; background: #fffffff2; }
-#cornerClock:hover { border-color: #ffffffab; }
+:root[data-win-light] #tip { color: #1d1d1fe6; background: #f6f6f8f0; border-color: #0000001a; box-shadow: 0 4px 12px #0002; }
+/* Menu-bar style highlight instead of a permanent pill. */
+#cornerClock:hover { background-color: #ffffff1f; }
+/* Black text for bright wallpaper (corner-ink.js or the setting). */
+#cornerClock.ink-dark { color: #1d1d1f; text-shadow: 0 0 1px #ffffff99, 0 0 8px #ffffff66 }
+#cornerClock.ink-dark #clockExtra { color: #1d1d1fb3 }
+#cornerClock.ink-dark #clockDate { color: #1d1d1fd9 }
+#cornerClock.ink-dark svg { filter: drop-shadow(0 1px 1.5px #0003) }
+#cornerClock.ink-dark:hover { background-color: #0000001a }
+
+/* ---- Editing by drag: drop gap, lifted icon, ghost, drop target ---- */
+.tile { position: relative }
+nav button.lifted .tile { opacity: 0 }
+nav button.drop-target .tile { filter: brightness(.6) drop-shadow(0 1px 1.5px #0000004d) }
+#ghost {
+  position: fixed; z-index: 10; pointer-events: none; width: var(--size); height: var(--size);
+  filter: drop-shadow(0 6px 10px #00000059);
+}
+#ghost .tile { width: 100%; height: 100%; filter: none }
+#ghost.removing { opacity: .7 }
+#ghost.removing::after {
+  /* the macOS "remove" puff hint */
+  content: ""; position: absolute; inset: -14%; border-radius: 50%;
+  border: 2px dashed #ffffffa6;
+}
+
+/* ---- Notification badge ---- */
+.badge {
+  position: absolute; top: -7%; right: -9%; min-width: 40%; height: 40%; padding: 0 10%;
+  display: grid; place-items: center; border-radius: 999px;
+  background: #ff3b30; color: #fff; box-shadow: 0 1px 2px #00000066, 0 0 0 1px #0000001a;
+  font: 700 calc(var(--size) * .24)/1 "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- Downloads stack: fanned icons in the Dock, grid popup above ---- */
+.tile.stack img { position: absolute; inset: 6%; width: 88%; height: 88%; object-fit: contain }
+.tile.stack img:nth-last-child(3) { transform: rotate(-9deg) translate(-6%, -2%) }
+.tile.stack img:nth-last-child(2) { transform: rotate(7deg) translate(5%, -4%) }
+#stackPopup {
+  position: fixed; z-index: 6; width: 372px; max-height: 360px; overflow-y: auto; scrollbar-width: thin;
+  padding: 10px 10px 8px; border-radius: 16px; color: #fffffff2;
+  background: #28282bf2; border: .5px solid #ffffff2e;
+  box-shadow: 0 0 0 .5px #0000008c, inset 0 .5px 0 #ffffff26, 0 12px 34px #00000066;
+  font: 12px "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", sans-serif;
+  animation: stack-open .18s cubic-bezier(.2,.8,.2,1); transform-origin: bottom center;
+}
+#stackPopup[hidden] { display: none }
+@keyframes stack-open { from { opacity: 0; transform: scale(.95) translateY(8px) } }
+#stackPopup header { display: flex; align-items: center; justify-content: space-between; padding: 0 4px 8px }
+#stackPopup header b { font-size: 13px }
+#stackPopup button { border: 0; background: none; color: inherit; font: inherit; cursor: pointer }
+#stackPopup header button { color: #64b5ff; padding: 2px 6px; border-radius: 6px }
+#stackPopup header button:hover { background: #ffffff1a }
+#stackPopup .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; color: #ffffffa6 }
+#stackPopup .grid button {
+  display: grid; justify-items: center; gap: 4px; padding: 8px 4px 6px; border-radius: 10px; min-width: 0;
+}
+#stackPopup .grid button:hover { background: #ffffff1a }
+#stackPopup .grid img { width: 44px; height: 44px; object-fit: contain; filter: drop-shadow(0 1px 2px #0005) }
+#stackPopup .grid span {
+  max-width: 100%; color: #fffffff2; line-height: 1.25; text-align: center; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+:root[data-win-light] #stackPopup {
+  color: #1d1d1f; background: #ececeff2; border-color: #0000001a;
+  box-shadow: 0 0 0 .5px #0000001f, inset 0 .5px 0 #fff, 0 12px 34px #0003;
+}
+:root[data-win-light] #stackPopup .grid span { color: #1d1d1f }
+:root[data-win-light] #stackPopup :is(.grid button, header button):hover { background: #0000000f }
+:root[data-win-light] #stackPopup header button { color: #0a6cff }
+@media (prefers-reduced-motion: reduce) { #stackPopup { animation: none } }

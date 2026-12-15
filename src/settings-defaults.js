@@ -5,8 +5,8 @@ export const DEFAULTS = {
   windows: { hideFullscreen: true, syncTheme: true, syncAccent: true },
   dock: {
     enabled: true, hideTaskbar: true, autoHide: false, hideDelay: 500, align: "center", blur: true, controls: true,
-    size: 48, gap: 10, offset: 10, radius: 23, zoom: 145,
-    color: "#454956", opacity: 85, search: true, running: true, bounce: true, clock: true,
+    size: 48, gap: 6, offset: 4, radius: 18, zoom: 160,
+    color: "#2c2c30", opacity: 55, search: true, running: true, trash: true, downloads: true, badges: true, bounce: true, clock: true, cornerText: "auto",
     hover: "preview", previewWidth: 240, previewDelay: 300, previewOpacity: 94, previewRadius: 16,
   },
   location: { name: "Purbalingga", region: "Jawa Tengah, Indonesia", lat: -7.3886, lon: 109.3636, timezone: "Asia/Jakarta" },

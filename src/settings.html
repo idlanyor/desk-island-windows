@@ -371,7 +371,7 @@
           <label class="row"><b>Sudut membulat</b><div class="range"><input type="range" min="0" max="46" data-key="dock.radius" /><output data-unit=" px"></output></div></label>
           <label class="row"><b>Warna latar</b><input type="color" data-key="dock.color" /></label>
           <label class="row"><b>Opasitas latar</b><div class="range"><input type="range" min="0" max="100" data-key="dock.opacity" /><output data-unit="%"></output></div></label>
-          <label class="row"><b>Pembesaran ikon</b><div class="range"><input type="range" min="100" max="170" data-key="dock.zoom" /><output data-unit="%"></output></div></label>
+          <label class="row"><b>Pembesaran ikon</b><div class="range"><input type="range" min="100" max="200" data-key="dock.zoom" /><output data-unit="%"></output></div></label>
         </div>
         <h2>Saat ikon disorot</h2>
         <div class="card">
@@ -386,10 +386,14 @@
         <h2>Jam, tombol, dan animasi</h2>
         <div class="card">
           <label class="row"><div><b>Jam dan tanggal di kiri bawah</b><small>Format waktu dan detik mengikuti pengaturan di tab Umum.</small></div><input type="checkbox" class="switch" data-key="dock.clock" /></label>
-          <label class="row"><div><b>Pusat Kontrol di kanan bawah</b><small>Jaringan, suara, layar, media, tray Windows, dan daya.</small></div><input type="checkbox" class="switch" data-key="dock.controls" /></label>
+          <label class="row"><div><b>Status di kanan bawah</b><small>Jaringan, suara, dan baterai. Klik membuka Pengaturan cepat Windows (Win + A), klik kanan untuk notifikasi dan tray. Scroll di atasnya untuk mengatur volume.</small></div><input type="checkbox" class="switch" data-key="dock.controls" /></label>
+          <div class="row"><div><b>Warna teks jam &amp; Pusat Kontrol</b><small>Otomatis membaca kecerahan wallpaper di belakang masing-masing.</small></div><div class="seg" data-key="dock.cornerText"><button value="auto">Otomatis</button><button value="light">Putih</button><button value="dark">Hitam</button></div></div>
           <label class="row"><b>Pencarian</b><input type="checkbox" class="switch" data-key="dock.search" /></label>
-          <label class="row"><div><b>Aplikasi yang sedang berjalan</b><small>Tampilkan aplikasi di luar daftar shortcut. Titik menandai aplikasi terbuka, garis menandai aplikasi aktif.</small></div><input type="checkbox" class="switch" data-key="dock.running" /></label>
-          <label class="row"><b>Animasi saat diklik</b><input type="checkbox" class="switch" data-key="dock.bounce" /></label>
+          <label class="row"><div><b>Aplikasi yang sedang berjalan</b><small>Tampilkan aplikasi di luar daftar shortcut. Dipisahkan garis tipis dari shortcut. Titik di bawah ikon menandai aplikasi yang terbuka.</small></div><input type="checkbox" class="switch" data-key="dock.running" /></label>
+          <label class="row"><div><b>Stack Downloads</b><small>File terbaru dari folder Downloads, di sebelah Recycle Bin.</small></div><input type="checkbox" class="switch" data-key="dock.downloads" /></label>
+          <label class="row"><div><b>Badge notifikasi</b><small>Jumlah notifikasi yang belum dibaca di ikon aplikasi.</small></div><input type="checkbox" class="switch" data-key="dock.badges" /></label>
+          <label class="row"><div><b>Recycle Bin</b><small>Di ujung kanan Dock, seperti Trash di macOS.</small></div><input type="checkbox" class="switch" data-key="dock.trash" /></label>
+          <label class="row"><div><b>Animasi memantul</b><small>Ikon memantul saat aplikasi sedang dibuka.</small></div><input type="checkbox" class="switch" data-key="dock.bounce" /></label>
         </div>
       </section>
       <section data-panel="shortcut">

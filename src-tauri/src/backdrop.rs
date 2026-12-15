@@ -32,6 +32,17 @@ pub async fn dock_wallpaper(window: WebviewWindow) -> Result<tauri::ipc::Respons
     .map_err(|_| ())?
 }
 
+fn wallpaper_stamp() -> Option<u64> {
+    let modified = wallpaper()?.metadata().ok()?.modified().ok()?;
+    Some(modified.duration_since(UNIX_EPOCH).ok()?.as_millis() as u64)
+}
+
+/// Lets the Dock notice a wallpaper change without reading the image.
+#[tauri::command]
+pub fn dock_wallpaper_stamp() -> Option<u64> {
+    wallpaper_stamp()
+}
+
 #[derive(serde::Serialize)]
 pub struct Strip {
     height: i32,
@@ -80,16 +91,7 @@ pub fn strip(
     if !occupied {
         return None;
     }
-    let stamp = wallpaper()
-        .and_then(|p| {
-            p.metadata()
-                .ok()?
-                .modified()
-                .ok()?
-                .duration_since(UNIX_EPOCH)
-                .ok()
-        })
-        .map(|t| t.as_millis() as u64);
+    let stamp = wallpaper_stamp();
     Some(Strip {
         height,
         bottom: bottom - monitor.position().y,

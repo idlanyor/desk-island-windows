@@ -1,4 +1,5 @@
-﻿const { invoke } = window.__TAURI__.core;
+import { metrics } from "./dock-items.js";
+const { invoke } = window.__TAURI__.core;
 const panel = document.querySelector("#previews");
 let generation = 0;
 let pending, dismiss;
@@ -57,9 +58,10 @@ function draw(entries, start, anchor, options, token, fallback) {
   const page = delta => draw(entries, start + count * delta, anchor, options, token, fallback);
   panel.replaceChildren();
   panel.hidden = false;
-  const bottom = Math.max(options.size + 24, options.size * options.zoom / 100 + 12);
-  panel.style.bottom = options.offset + options.size + 24 + "px";
-  panel.style.paddingBottom = Math.ceil(bottom - options.size - 24 + 9) + "px";
+  const { bar, lift } = metrics(options.size);
+  const bottom = Math.max(bar, options.size * options.zoom / 100 + lift);
+  panel.style.bottom = options.offset + bar + "px";
+  panel.style.paddingBottom = Math.ceil(bottom - bar + 9) + "px";
   panel.style.setProperty("--card-width", width + "px");
   panel.style.setProperty("--card-radius", options.previewRadius + "px");
   panel.style.setProperty("--card-bg", 'rgb(32 34 43 / ' + options.previewOpacity + '%)');

@@ -183,6 +183,51 @@ pub fn spawn_watcher(app: AppHandle) {
     });
 }
 
+#[derive(Serialize)]
+pub struct Badge {
+    app_id: String,
+    name: String,
+    count: u32,
+}
+
+/// Toasts still waiting in the notification center, per app, for the
+/// badges on Dock icons. Dismissed toasts leave the database.
+#[tauri::command]
+pub async fn notification_badges() -> Vec<Badge> {
+    use std::sync::{Mutex, OnceLock};
+    static NAMES: OnceLock<Mutex<HashMap<String, String>>> = OnceLock::new();
+    tauri::async_runtime::spawn_blocking(|| {
+        let counts = (|| -> rusqlite::Result<Vec<(String, u32)>> {
+            let db = open()?;
+            let mut stmt = db.prepare(
+                "SELECT h.PrimaryId, COUNT(*) FROM Notification n \
+                 JOIN NotificationHandler h ON h.RecordId = n.HandlerId \
+                 WHERE n.Type = 'toast' GROUP BY h.PrimaryId",
+            )?;
+            let rows = stmt.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, u32>(1)?)))?;
+            rows.collect()
+        })()
+        .unwrap_or_default();
+        let names: &Mutex<HashMap<String, String>> = NAMES.get_or_init(Default::default);
+        counts
+            .into_iter()
+            .map(|(app_id, count)| {
+                let cached: Option<String> = names.lock().unwrap().get(&app_id).cloned();
+                let name = cached.unwrap_or_else(|| {
+                    let path = shell::app_folder_path(&app_id);
+                    let name = shell::with_com(move || shell::display_name(&path))
+                        .unwrap_or_else(|| fallback_name(&app_id));
+                    names.lock().unwrap().insert(app_id.clone(), name.clone());
+                    name
+                });
+                Badge { app_id, name, count }
+            })
+            .collect()
+    })
+    .await
+    .unwrap_or_default()
+}
+
 /// "5319275A.WhatsAppDesktop_cv1g1gvanyjgm!App" -> "WhatsAppDesktop"
 fn fallback_name(app_id: &str) -> String {
     let s = app_id.split('!').next().unwrap_or(app_id);
@@ -206,5 +251,17 @@ mod tests {
     fn fallback_names() {
         assert_eq!(fallback_name("5319275A.WhatsAppDesktop_cv1g1gvanyjgm!App"), "WhatsAppDesktop");
         assert_eq!(fallback_name("Chrome"), "Chrome");
+    }
+}
+
+#[cfg(test)]
+mod live {
+    // Read-only: `cargo test live_ -- --ignored --nocapture`.
+    #[test]
+    #[ignore]
+    fn live_badges() {
+        let badges = tauri::async_runtime::block_on(super::notification_badges());
+        println!("apps with pending toasts: {}, total: {}", badges.len(),
+            badges.iter().map(|b| b.count).sum::<u32>());
     }
 }

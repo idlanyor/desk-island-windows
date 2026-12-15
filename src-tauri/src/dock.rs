@@ -79,6 +79,13 @@ pub struct Bounds {
     blur: bool,
     #[serde(default)]
     hide_fullscreen: bool,
+    // Extra width on each side while icons are magnified: the bar grows
+    // around the pointer like the macOS Dock.
+    #[serde(default)]
+    spread: f64,
+    // Height a fully magnified icon reaches above the bar's bottom edge.
+    #[serde(default)]
+    magnified: f64,
 }
 
 fn default_hide_delay() -> u64 {
@@ -95,11 +102,19 @@ impl Bounds {
 
     // A small tolerance keeps the Dock open across the shadow and bottom
     // margin. Only the actual buttons and preview receive clicks.
-    fn hit(self, dx: f64, dy: f64, preview: bool, visible: bool) -> (bool, bool) {
-        let half = self.width / 2.;
+    fn hit(self, dx: f64, dy: f64, preview: bool, visible: bool, engaged: bool) -> (bool, bool) {
+        // Only widen after the pointer entered the resting bar, so the
+        // margin beside an idle Dock keeps clicking through to the desktop.
+        let half = self.width / 2. + if engaged { self.spread } else { 0. };
         let edge = dx <= half + 16. && (0.0..=6.).contains(&dy);
         let near = dx <= half + 10. && (0.0..=self.offset + self.height + 10.).contains(&dy);
-        let inside = dx <= half && (self.offset..=self.offset + self.height).contains(&dy);
+        let top = self.offset
+            + if engaged {
+                self.height.max(self.magnified)
+            } else {
+                self.height
+            };
+        let inside = dx <= half && (self.offset..=top).contains(&dy);
         (
             !self.auto_hide || edge || (visible && (near || preview)),
             inside || preview,
@@ -122,6 +137,34 @@ impl Layout {
             0
         }
     }
+}
+
+/// What the Dock WebView shows beyond the bar: a popup (the Downloads stack)
+/// that must take clicks, and a hold while an icon is dragged out of the bar.
+#[derive(Default)]
+pub struct Overlay {
+    hold: AtomicBool,
+    popup: Mutex<Option<[f64; 4]>>,
+}
+
+impl Overlay {
+    fn popup_hit(&self, x: f64, y: f64) -> Option<bool> {
+        let rect = (*self.popup.lock().unwrap())?;
+        let [left, top, w, h] = rect;
+        Some((left..=left + w).contains(&x) && (top..=top + h).contains(&y))
+    }
+}
+
+/// Keeps the whole Dock window clickable and shown while an icon is dragged.
+#[tauri::command]
+pub fn dock_hold(overlay: tauri::State<'_, Overlay>, hold: bool) {
+    overlay.hold.store(hold, Ordering::Relaxed);
+}
+
+/// Registers (or clears) the open popup, in window logical pixels.
+#[tauri::command]
+pub fn dock_popup(overlay: tauri::State<'_, Overlay>, rect: Option<[f64; 4]>) {
+    *overlay.popup.lock().unwrap() = rect;
 }
 
 #[tauri::command]
@@ -222,7 +265,7 @@ impl Watcher {
             (cursor.y - self.top) / self.scale,
         );
         let was_visible = self.revealed.is_some();
-        let (reveal, hit) = b.hit(dx, dy, preview, was_visible);
+        let (reveal, hit) = b.hit(dx, dy, preview, was_visible, self.interactive);
         // The surrounding margin reveals the Dock, but only the clock is clickable.
         let clock_hover = b.clock_width > 0.
             && (12.0..=12.0 + b.clock_width).contains(&((cursor.x - self.left) / self.scale))
@@ -230,18 +273,15 @@ impl Watcher {
         let controls_hover = b.controls_width > 0.
             && (12.0..=12.0 + b.controls_width).contains(&((self.right - cursor.x) / self.scale))
             && (0.0..=if was_visible { b.offset + b.height } else { 6. }).contains(&dy);
-        let panel = *app
-            .state::<crate::controls::Controls>()
-            .panel
-            .lock()
-            .unwrap();
-        let panel_hit = panel.is_some_and(|[x, y, w, h]| {
-            (x..=x + w).contains(&((cursor.x - self.left) / self.scale))
-                && (y..=y + h).contains(&((cursor.y - self.top) / self.scale))
-        });
+        let overlay = app.state::<Overlay>();
+        let hold = overlay.hold.load(Ordering::Relaxed);
+        let popup = overlay.popup_hit(
+            (cursor.x - self.left) / self.scale,
+            (cursor.y - self.top) / self.scale,
+        );
         if fullscreen {
             self.revealed = None;
-        } else if reveal || clock_hover || controls_hover || panel.is_some() {
+        } else if reveal || clock_hover || controls_hover || hold || popup.is_some() {
             self.revealed = Some(Instant::now());
         } else if self
             .revealed
@@ -256,8 +296,9 @@ impl Watcher {
         let clock_center = b.offset + b.height / 2.;
         let inside = visible
             && (hit
-                || panel_hit
-                || ((clock_hover || controls_hover) && (dy - clock_center).abs() <= 27.));
+                || hold
+                || popup == Some(true)
+                || ((clock_hover || controls_hover) && (dy - clock_center).abs() <= b.height / 2.));
         if inside != self.interactive && set_interactive(&win, inside).is_ok() {
             self.interactive = inside;
             if inside {
@@ -309,11 +350,27 @@ mod tests {
             auto_hide: true,
             ..Bounds::default()
         };
-        assert_eq!(b.hit(0., 3., false, false), (true, false));
-        assert_eq!(b.hit(180., 3., false, false), (false, false));
-        assert_eq!(b.hit(152., 30., false, true), (true, false));
-        assert_eq!(b.hit(0., 30., false, true), (true, true));
-        assert_eq!(b.hit(260., 150., true, true), (true, true));
-        assert_eq!(b.hit(260., 150., false, true), (false, false));
+        assert_eq!(b.hit(0., 3., false, false, false), (true, false));
+        assert_eq!(b.hit(180., 3., false, false, false), (false, false));
+        assert_eq!(b.hit(152., 30., false, true, false), (true, false));
+        assert_eq!(b.hit(0., 30., false, true, false), (true, true));
+        assert_eq!(b.hit(260., 150., true, true, false), (true, true));
+        assert_eq!(b.hit(260., 150., false, true, false), (false, false));
+    }
+    #[test]
+    fn magnified_bar_stays_clickable_only_once_engaged() {
+        let b = Bounds {
+            width: 300.,
+            height: 62.,
+            offset: 4.,
+            spread: 60.,
+            magnified: 90.,
+            ..Bounds::default()
+        };
+        assert_eq!(b.hit(190., 30., false, true, false), (true, false));
+        assert_eq!(b.hit(190., 30., false, true, true), (true, true));
+        assert_eq!(b.hit(230., 30., false, true, true), (true, false));
+        assert_eq!(b.hit(0., 85., false, true, false), (true, false));
+        assert_eq!(b.hit(0., 85., false, true, true), (true, true));
     }
 }

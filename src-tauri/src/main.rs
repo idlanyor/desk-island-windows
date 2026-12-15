@@ -8,6 +8,7 @@ mod controls;
 mod daily;
 mod display;
 mod dock;
+mod stack;
 mod config;
 mod media;
 mod notif;
@@ -145,6 +146,7 @@ fn main() {
         ))
         .manage(state.clone())
         .manage(dock::Layout::default())
+        .manage(dock::Overlay::default())
         .manage(controls::Controls::default())
         .manage(preview::Previews::default())
         .manage(search_state.clone())
@@ -159,15 +161,17 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             set_hit_rect,
             dock::dock_layout,
+            dock::dock_hold,
+            config::dock_pin_link,
+            config::dock_unpin_link,
+            dock::dock_popup,
+            stack::dock_downloads,
+            notif::notification_badges,
             dock::dock_search,
-            controls::controls_panel,
-            controls::radio_status,
-            controls::radio_switch,
-            controls::screen_level,
-            controls::dim_screen,
             controls::reveal_tray,
-            controls::power_action,
             backdrop::dock_wallpaper,
+            backdrop::dock_wallpaper_stamp,
+            controls::shell_flyout,
             personalize::windows_style,
             personalize::windows_tweaks,
             personalize::apply_windows_tweaks,
