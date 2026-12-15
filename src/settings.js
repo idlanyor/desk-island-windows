@@ -198,28 +198,71 @@ function previewClock() {
 }
 setInterval(previewClock, 1000);
 
+// A small copy of the Dock with the current settings: running dots on the
+// first apps, separator, Downloads stack and Recycle Bin when enabled, an
+// example badge, and the same fisheye magnification under the pointer.
+const MINI_STACK = '<svg viewBox="0 0 48 48"><path d="M5 14a4 4 0 0 1 4-4h10l4 4h16a4 4 0 0 1 4 4v18a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4z" fill="#4aa8ff"/><path d="M5 19h38v17a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4z" fill="#6cbcff"/><path d="M24 22v11m-5-5 5 5 5-5" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const MINI_TRASH = '<svg viewBox="0 0 48 48"><path d="M10.5 13h27l-2.5 28.6a3 3 0 0 1-3 2.7H16a3 3 0 0 1-3-2.7z" fill="#e9ecf1" stroke="#8f97a4" stroke-width=".8"/><path d="M18 17.5l.9 22.5M24 17.5V40M30 17.5l-.9 22.5" stroke="#9ea5b1" stroke-width="1.7" stroke-linecap="round"/><rect x="8.5" y="8.8" width="31" height="4.6" rx="2.3" fill="#eceef2" stroke="#8f97a4" stroke-width=".8"/></svg>';
+
 function previewDock() {
   const d = S.dock;
   const box = $("miniDock");
   box.replaceChildren();
   box.hidden = !d.enabled;
   box.parentElement.dataset.align = d.align;
-  box.style.cssText = `--icon:${d.size * .63}px; gap:${d.gap * .63}px; border-radius:${d.radius * .63}px;
-    margin-bottom:${d.offset * .63}px; background-color:${d.color}${Math.round(d.opacity * 2.55).toString(16).padStart(2, "0")}; --zoom:${d.zoom / 100}`;
-  if (d.search || !shortcuts.some(s => s.path)) box.append(tile("search"));
-  for (const app of shortcuts.filter(a => a.path).slice(0, 5)) {
-    if (!app.icon) {
-      const initial = document.createElement("span");
-      initial.className = "tile initial";
-      initial.textContent = Array.from(app.name || app.path)[0].toUpperCase();
-      box.append(initial);
-      continue;
+  const k = .63; // the preview is drawn at 63 %
+  box.style.cssText = `--icon:${d.size * k}px; --gap:${d.gap * k}px; border-radius:${d.radius * k}px;
+    margin-bottom:${d.offset * k}px; background-color:${d.color}${Math.round(d.opacity * 2.55).toString(16).padStart(2, "0")}`;
+  const slot = (child, { running = false, badge = 0 } = {}) => {
+    const el = document.createElement("span");
+    el.className = "slot" + (running ? " running" : "");
+    el.append(child);
+    if (badge) {
+      const b = document.createElement("i");
+      b.textContent = badge;
+      el.append(b);
     }
-    const image = new Image();
-    image.src = app.icon;
-    box.append(image);
-  }
+    box.append(el);
+  };
+  const art = svg => {
+    const el = document.createElement("span");
+    el.className = "art";
+    el.innerHTML = svg;
+    return el;
+  };
+  const apps = shortcuts.filter(a => a.path).slice(0, 5);
+  if (d.search || !apps.length) slot(tile("search"));
+  apps.forEach((app, i) => {
+    let icon;
+    if (app.icon) {
+      icon = new Image();
+      icon.src = app.icon;
+      icon.alt = "";
+    } else {
+      icon = document.createElement("span");
+      icon.className = "tile initial";
+      icon.textContent = Array.from(app.name || app.path)[0].toUpperCase();
+    }
+    slot(icon, { running: i < 2, badge: d.badges && i === 1 ? 2 : 0 });
+  });
+  if (d.downloads || d.trash) box.append(document.createElement("hr"));
+  if (d.downloads) slot(art(MINI_STACK));
+  if (d.trash) slot(art(MINI_TRASH));
 }
+
+// Fisheye in the preview, same falloff as the Dock (3 slots each side).
+$("miniDock").addEventListener("pointermove", e => {
+  const zoom = S.dock.zoom / 100 - 1;
+  for (const el of $("miniDock").querySelectorAll(".slot")) {
+    const r = el.getBoundingClientRect();
+    const d = Math.abs(e.clientX - (r.left + r.width / 2)) / (r.width * 3);
+    const scale = 1 + zoom * (d < 1 ? (1 + Math.cos(Math.PI * d)) / 2 : 0);
+    el.style.setProperty("--s", scale);
+  }
+});
+$("miniDock").addEventListener("pointerleave", () => {
+  for (const el of $("miniDock").querySelectorAll(".slot")) el.style.removeProperty("--s");
+});
 
 function refreshDerived() {
   $("dockHideDelay").hidden = !S.dock.autoHide;

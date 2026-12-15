@@ -214,14 +214,34 @@ input[type="color"] { width: 44px; height: 30px; border: 0; background: none; cu
 .dock-scene[data-align=left] { justify-content: start; }
 .dock-scene[data-align=right] { justify-content: end; }
 #miniDock {
-  display: flex; padding: 7px; max-width: 100%; align-items: center;
-  border: 1px solid #fff6; box-shadow: 0 5px 14px #10102a40, inset 0 1px #fff2;
-  background-image: linear-gradient(140deg,#fff2,transparent); backdrop-filter: blur(10px);
+  display: flex; align-items: flex-end; max-width: 100%; padding: 0 3px;
+  border: .5px solid #ffffff38; box-shadow: 0 0 0 .5px #0006, inset 0 .5px #ffffff2e, 0 6px 16px #10102a40;
+  backdrop-filter: blur(10px) saturate(1.6);
 }
-#miniDock > * { width: var(--icon); height: auto; aspect-ratio: 1; min-width: 0; object-fit: contain; transform-origin: bottom; transition: transform .15s; }
-#miniDock > :hover { transform: scale(var(--zoom)); z-index: 1; }
-#miniDock .tile { border-radius: 25%; }
-#miniDock .initial { background: linear-gradient(#b399ff,#6546db); font-size: calc(var(--icon) * .5); font-weight: 600; }
+/* Each icon sits in a slot with room below for the running dot. */
+#miniDock .slot {
+  position: relative; flex: none; display: grid; place-items: end center;
+  width: calc((var(--icon) + var(--gap)) * var(--s, 1)); padding: 4px 0 7px;
+  transition: width .12s ease-out;
+}
+#miniDock .slot > :first-child {
+  width: var(--icon); height: var(--icon); object-fit: contain; display: grid; place-items: center;
+  transform: scale(var(--s, 1)); transform-origin: bottom center; transition: transform .12s ease-out;
+}
+#miniDock .slot.running::after {
+  content: ""; position: absolute; bottom: 2px; left: calc(50% - 1.5px);
+  width: 3px; height: 3px; border-radius: 50%; background: #ffffffd9;
+}
+#miniDock .slot > i {
+  position: absolute; top: 1px; right: calc(var(--gap) / 2 - 3px); min-width: 13px; height: 13px; padding: 0 3px;
+  border-radius: 7px; background: #ff3b30; color: #fff; font: 700 9px/13px "Segoe UI", sans-serif; font-style: normal;
+  text-align: center; box-shadow: 0 1px 2px #0006;
+}
+#miniDock .art svg { width: 100%; height: 100%; }
+#miniDock hr { align-self: center; width: 1px; height: calc(var(--icon) * .8); margin: 0 4px; border: 0; background: #ffffff40; }
+#miniDock .tile { border-radius: 22.5%; }
+#miniDock .initial { background: linear-gradient(#bf9cff,#6b4ce0); font-size: calc(var(--icon) * .5); font-weight: 600; }
+@media (prefers-reduced-motion: reduce) { #miniDock .slot, #miniDock .slot > :first-child { transition: none } }
 .dock-links { display: flex; justify-content: space-between; margin: 8px 2px 16px; font-size: 12.5px; color: #83bdff; }
 .dock-links button:hover { text-decoration: underline; }
 #dockReset { color: var(--muted); }

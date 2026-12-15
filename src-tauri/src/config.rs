@@ -175,9 +175,43 @@ pub fn dock_unpin_link(app: AppHandle, path: String) {
     }
 }
 
+/// Pinned copies no shortcut uses any more, e.g. after a shortcut was
+/// removed in Settings rather than from the Dock.
+fn unused_pins(files: Vec<PathBuf>, list: &[Shortcut]) -> Vec<PathBuf> {
+    let norm = |p: &str| p.replace('/', "\\").to_lowercase();
+    let used: std::collections::HashSet<String> = list.iter().map(|s| norm(&s.path)).collect();
+    files
+        .into_iter()
+        .filter(|f| !used.contains(&norm(&f.to_string_lossy())))
+        .collect()
+}
+
+fn prune_pins(app: &AppHandle, list: &[Shortcut]) {
+    let Ok(entries) = fs::read_dir(pinned_dir(app)) else {
+        return;
+    };
+    let files = entries
+        .filter_map(Result::ok)
+        .map(|e| e.path())
+        .filter(|p| p.is_file())
+        .collect();
+    for file in unused_pins(files, list) {
+        let _ = fs::remove_file(file);
+    }
+}
+
 #[cfg(test)]
 mod pin_tests {
-    use super::free_name;
+    use super::{free_name, unused_pins, Shortcut};
+    use std::path::PathBuf;
+
+    #[test]
+    fn only_copies_no_shortcut_uses_are_unused() {
+        let dir = PathBuf::from(r"C:\Cfg\pinned");
+        let files = vec![dir.join("CorelDRAW.lnk"), dir.join("Old.lnk")];
+        let list = vec![Shortcut { name: "Corel".into(), path: r"c:/cfg/PINNED/coreldraw.lnk".into(), args: None }];
+        assert_eq!(unused_pins(files, &list), vec![dir.join("Old.lnk")]);
+    }
 
     #[test]
     fn picks_a_free_sanitised_name() {
@@ -196,6 +230,7 @@ pub fn save_shortcuts(app: AppHandle, list: Vec<Shortcut>) -> Result<(), String>
     let file = config_dir(&app).join("shortcuts.json");
     let text = serde_json::to_string_pretty(&list).map_err(|e| e.to_string())?;
     fs::write(&file, text).map_err(|e| e.to_string())?;
+    prune_pins(&app, &list);
     let _ = app.emit("shortcuts-changed", ());
     Ok(())
 }
