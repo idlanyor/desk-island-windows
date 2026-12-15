@@ -15,9 +15,16 @@ The island hides above the top edge of the screen and drops down when you rest t
 ## Windows Dock
 
 [Download the latest Windows installer](https://github.com/idlanyor/desk-island-windows/releases/latest).
-The Dock hides the primary Windows taskbar by default while Desk Island runs. Right-click the Dock to open settings, change its appearance or bring the Windows taskbar back. Hover over a running application to preview its windows.
+The Dock is modelled on the macOS Dock and hides the primary Windows taskbar by default while Desk Island runs. Icons magnify around the pointer, running apps get a dot, and an app's icon bounces while it launches. Hover over a running application to preview its windows.
 
-The bottom-right Control Center includes audio, media, network and power controls. Click the network labels to open Windows Settings. Monitor brightness uses DDC/CI when available and a temporary dimming filter otherwise. The tray button shows the primary Windows taskbar for 15 seconds.
+- **Edit by dragging.** Drag apps, files or folders from Explorer onto the Dock to pin them (shortcuts are copied, as the Windows taskbar does). Drag icons sideways to reorder them, or up and out of the Dock to remove them. Drop a document on an app to open it with that app.
+- **Stacks.** The Downloads stack and any pinned folder open as a grid of their newest files.
+- **Recycle Bin.** Drop files on it to recycle them; it shows whether it is full and can be emptied from its menu.
+- **Badges.** Apps with notifications waiting in the Windows notification center show a count.
+- **Menus.** Right-click an app for its windows and Quit, or the bar for magnification, auto-hide, position and icon size.
+- **Hot corners.** Optional actions for each corner of the main display, such as Task View or showing the desktop.
+
+The clock sits at the bottom left and the status icons at the bottom right, straight on the wallpaper; their text turns dark over a bright wallpaper. Click the status icons for Windows quick settings (Win + A), scroll over them to change the volume, or right-click them for notifications and the hidden taskbar's tray.
 
 ## Screenshots
 
@@ -81,7 +88,8 @@ Note: the debug executable in `src-tauri/target/debug/` only works while `npm ru
 
 `%APPDATA%\app.deskisland.desktop\`
 - `settings.json` — all settings (including any iCal links you add)
-- `shortcuts.json` — panel shortcuts
+- `shortcuts.json` — panel and Dock shortcuts
+- `pinned\` — copies of shortcuts dragged onto the Dock
 - `search-usage.json` — how often launcher results were opened (for ranking)
 - `adzan.mp3` — optional; put your own file here to play it at prayer times
 

@@ -1,6 +1,6 @@
 [package]
 name = "desk-island"
-version = "0.2.0"
+version = "0.3.0"
 description = "Dynamic-island style status pill for Windows"
 license = "MIT"
 edition = "2021"
