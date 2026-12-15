@@ -7,6 +7,8 @@ export const DEFAULTS = {
     enabled: true, hideTaskbar: true, autoHide: false, hideDelay: 500, align: "center", blur: true, controls: true,
     size: 48, gap: 6, offset: 4, radius: 18, zoom: 160,
     color: "#2c2c30", opacity: 55, search: true, running: true, trash: true, downloads: true, badges: true, bounce: true, clock: true, cornerText: "auto",
+    // Hot corners: none | taskview | desktop | quick | notifications | search | lock
+    corners: { tl: "none", tr: "none", bl: "none", br: "none" },
     hover: "preview", previewWidth: 240, previewDelay: 300, previewOpacity: 94, previewRadius: 16,
   },
   location: { name: "Purbalingga", region: "Jawa Tengah, Indonesia", lat: -7.3886, lon: 109.3636, timezone: "Asia/Jakarta" },

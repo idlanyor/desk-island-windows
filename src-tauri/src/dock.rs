@@ -38,10 +38,12 @@ fn set_interactive(win: &tauri::WebviewWindow, interactive: bool) -> tauri::Resu
 pub fn spawn(app: AppHandle, fullscreen: Arc<AtomicBool>) {
     std::thread::spawn(move || {
         let mut watcher = Watcher::default();
+        let mut corners = crate::hotcorner::Watcher::default();
         let mut point = POINT::default();
         loop {
             let hidden = fullscreen.load(Ordering::Relaxed);
             if unsafe { GetCursorPos(&mut point) }.is_ok() {
+                corners.update(&app, point, hidden);
                 watcher.update(
                     &app,
                     PhysicalPosition::new(point.x as f64, point.y as f64),

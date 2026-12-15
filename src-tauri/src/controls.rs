@@ -38,6 +38,11 @@ pub fn shell_flyout(which: String) -> bool {
         "notifications" => VIRTUAL_KEY(b'N' as u16),
         _ => return false,
     };
+    press(&[VK_LWIN, letter])
+}
+
+/// Presses a key combination: every key down in order, then up in reverse.
+pub fn press(keys: &[VIRTUAL_KEY]) -> bool {
     let key = |vk: VIRTUAL_KEY, up: bool| INPUT {
         r#type: INPUT_KEYBOARD,
         Anonymous: INPUT_0 {
@@ -48,11 +53,10 @@ pub fn shell_flyout(which: String) -> bool {
             },
         },
     };
-    let inputs = [
-        key(VK_LWIN, false),
-        key(letter, false),
-        key(letter, true),
-        key(VK_LWIN, true),
-    ];
+    let inputs: Vec<INPUT> = keys
+        .iter()
+        .map(|&k| key(k, false))
+        .chain(keys.iter().rev().map(|&k| key(k, true)))
+        .collect();
     unsafe { SendInput(&inputs, std::mem::size_of::<INPUT>() as i32) == inputs.len() as u32 }
 }

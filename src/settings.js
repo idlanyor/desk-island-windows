@@ -23,8 +23,10 @@ function setPath(obj, path, value) {
 // ---------- saving (debounced, auto) ----------
 let saveTimer = null;
 let savedTimer = null;
+let saving = false; // own changes not written yet: don't adopt older outside ones
 function save() {
   clearTimeout(saveTimer);
+  saving = true;
   saveTimer = setTimeout(async () => {
     try {
       await invoke("save_settings", { settings: S });
@@ -37,6 +39,8 @@ function save() {
       $("saved").textContent = "Gagal menyimpan";
       $("saved").classList.add("show");
       console.error(err);
+    } finally {
+      saving = false;
     }
   }, 250);
 }
@@ -52,12 +56,15 @@ function change(path, value) {
   save();
 }
 
+// The Dock changes its own settings too (right-click menu, hiding the
+// taskbar). Adopt those, so a later save here doesn't write old values back.
 await window.__TAURI__.event.listen("settings-changed", ({ payload }) => {
-  const hidden = payload.dock?.hideTaskbar;
-  if (typeof hidden === "boolean" && hidden !== S.dock.hideTaskbar) {
-    S.dock.hideTaskbar = hidden;
-    document.querySelector('[data-key="dock.hideTaskbar"]').checked = hidden;
-  }
+  if (saving) return;
+  const dock = mergeSettings(payload).dock;
+  if (JSON.stringify(dock) === JSON.stringify(S.dock)) return;
+  S.dock = dock;
+  fillControls();
+  refreshDerived();
 });
 $("dockReset").onclick = () => {
   change("dock", { ...DEFAULTS.dock });

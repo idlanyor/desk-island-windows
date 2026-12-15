@@ -31,6 +31,8 @@ function readOptions(saved) {
 }
 const search = '<svg viewBox="0 0 48 48" fill="none" stroke="white" stroke-width="4"><circle cx="21" cy="21" r="11"/><path d="M29 29L38 38" stroke-linecap="round"/></svg>';
 const trash = '<svg viewBox="0 0 48 48"><defs><linearGradient id="binGlass" x1="0" x2="1"><stop offset="0" stop-color="#cfd4dc"/><stop offset=".45" stop-color="#f6f7f9"/><stop offset="1" stop-color="#bcc2cc"/></linearGradient></defs><path d="M10.5 13h27l-2.5 28.6a3 3 0 0 1-3 2.7H16a3 3 0 0 1-3-2.7z" fill="url(#binGlass)" fill-opacity=".93" stroke="#8f97a4" stroke-width=".8"/><path d="M18 17.5l.9 22.5M24 17.5V40M30 17.5l-.9 22.5" stroke="#9ea5b1" stroke-width="1.7" stroke-linecap="round"/><rect x="8.5" y="8.8" width="31" height="4.6" rx="2.3" fill="#eceef2" stroke="#8f97a4" stroke-width=".8"/></svg>';
+const trashFull = trash.replace('<path d="M18 17.5',
+  '<path d="M15.5 25c2.5-4.5 7-3.5 8.5-1.5 2-2.5 6.5-2.5 8.5.5 2 3.5 1 8-1.5 10.5-3.5 3-10 3-13.5 0-2.5-2.5-3.5-6.5-2-9.5z" fill="#fbfbfd" stroke="#b3bac6" stroke-width=".8"/><path d="M18 17.5');
 import { dockItems, key, metrics } from "./dock-items.js";
 import { updateBackdrop } from "./backdrop.js";
 import { updateInk } from "./corner-ink.js";
@@ -46,6 +48,7 @@ let fresh = new Set();        // paths just added by a drop: they pop in
 let badges = new Map();       // dock path -> pending notification count
 let stack = { folder: null, files: [] };
 let dragging = null, suppressClick = false;
+let binFull = false;
 const icons = new Map();
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
 
@@ -318,6 +321,8 @@ function render() {
   const bounds = { width: 0, center: 0, clockWidth: clock.offsetWidth, controlsWidth, height: 0,
     offset, hideTaskbar, autoHide, hideDelay: options.hideDelay, blur: options.blur,
     hideFullscreen: options.hideFullscreen, spread: 0 };
+  const { tl, tr, bl, br } = options.corners;
+  invoke("hot_corners", { actions: [tl, tr, bl, br] });
   if (!enabled || autoHide || !options.blur) updateBackdrop(null);
   if (!enabled) return invoke("dock_layout", { bounds });
 
@@ -361,7 +366,11 @@ function render() {
   for (let i = start; i < Math.min(items.length, start + count); i++) {
     const item = items[i];
     if (item.temporary && i > start && !items[i - 1].temporary) bar.append(document.createElement("hr"));
-    const button = add(item.name || item.path || "App", e => activate(button, item, e), "app", item.icon);
+    const name = item.name || item.path || "App";
+    const button = item.folder && !item.temporary
+      ? add(name, () => toggleStack(button, item.path, name), "app", item.icon)
+      : add(name, e => activate(button, item, e), "app", item.icon);
+    if (item.folder) button.dataset.stack = "";
     button.dataset.path = item.path;
     button.dataset.target = item.target;
     button.dataset.index = i;
@@ -380,10 +389,12 @@ function render() {
   if ((trashVisible || stackVisible) && bar.children.length) bar.append(document.createElement("hr"));
   if (stackVisible) {
     const button = add("Downloads", () => toggleStack(button), "stack", "");
+    button.dataset.stack = "";
     paintStack(button);
   }
   if (trashVisible) {
-    add("Recycle Bin", () => invoke("launch", { path: "shell:RecycleBinFolder", args: null }), "trash", trash);
+    add("Recycle Bin", () => invoke("launch", { path: "shell:RecycleBinFolder", args: null }), "trash",
+      binFull ? trashFull : trash);
   }
 
   bounds.width = geom.width = bar.offsetWidth;
@@ -428,7 +439,7 @@ async function poll() {
     const changed = next.length !== items.length || next.some((s, i) => s.path !== items[i].path)
       || items.some(s => s.temporary && s.icon !== icons.get(key(s.path)));
     // Avoid moving a click target while the pointer is on the Dock or preview.
-    if (changed && !menuOpen && !dragging && stackPopup.hidden && !bar.matches(":hover")
+    if (changed && !menuOpen && !dragging && !shown && !bar.matches(":hover")
       && document.querySelector("#previews").hidden) {
       return await rebuild();
     }
@@ -465,6 +476,19 @@ function insertion(x) {
   if (next) return { slot: next.i, index: Number(next.s.el.dataset.index) };
   const last = pinned.at(-1);
   return { slot: last.i + 1, index: Number(last.s.el.dataset.index) + 1 };
+}
+
+// The Recycle Bin, if it is drawn under x.
+const binAt = x => geom.slots.find(s => s.tile?.classList.contains("trash")
+  && Math.abs(x - s.x) <= s.cw / 2)?.el ?? null;
+
+async function loadBin() {
+  if (!options?.enabled || !options.trash) return;
+  const full = await invoke("recycle_bin_count").catch(() => 0) > 0;
+  if (full === binFull) return;
+  binFull = full;
+  const tile = bar.querySelector(".tile.trash");
+  if (tile) tile.innerHTML = full ? trashFull : trash;
 }
 
 // The app icon right under x, for dropping documents onto it.
@@ -543,12 +567,14 @@ window.__TAURI__.webview.getCurrentWebview().onDragDropEvent(({ payload }) => {
   if (payload.type === "leave") return endDrop();
   if (payload.type === "enter") dropPaths = payload.paths ?? [];
   const x = payload.position.x / devicePixelRatio;
+  const bin = binAt(x);
   const documents = dropPaths.length > 0 && !dropPaths.some(isApp);
-  const target = documents ? iconAt(x) : null;
+  const target = documents && !bin ? iconAt(x) : null;
   if (payload.type === "drop") {
     const paths = payload.paths?.length ? payload.paths : dropPaths;
     const at = insertion(x);
     endDrop();
+    if (bin) return invoke("recycle", { paths }).then(loadBin);
     if (target) {
       const item = items[Number(target.el.dataset.index)];
       bounce(target.el);
@@ -557,10 +583,11 @@ window.__TAURI__.webview.getCurrentWebview().onDragDropEvent(({ payload }) => {
     if (paths.length) pin(paths.map(path => ({ name: nameOf(path), path })), at.index, { copy: true });
     return;
   }
-  markDrop(target?.el ?? null);
-  if (target) label(target.el, "Buka dengan " + target.el.ariaLabel);
+  markDrop(bin ?? target?.el ?? null);
+  if (bin) label(bin, "Pindahkan ke Recycle Bin");
+  else if (target) label(target.el, "Buka dengan " + target.el.ariaLabel);
   else if (tipOwner) reset();
-  geom.gapAt = target ? null : insertion(x).slot;
+  geom.gapAt = bin || target ? null : insertion(x).slot;
   aim(x);
 });
 
@@ -613,11 +640,13 @@ function drag(ev) {
   d.ghost.style.left = ev.clientX - d.dx + "px";
   d.ghost.style.top = ev.clientY - d.dy + "px";
   const near = ev.clientY >= bar.getBoundingClientRect().top - geom.size * 0.9;
-  d.removing = d.pinned && !near;
+  const bin = near ? binAt(ev.clientX) : null;
+  markDrop(d.pinned ? bin : null);
+  d.removing = d.pinned && (!near || !!bin);
   d.ghost.classList.toggle("removing", d.removing);
   if (d.removing) label(d.ghost, "Hapus dari Dock");
   else if (tipOwner) reset();
-  d.at = near ? insertion(ev.clientX) : null;
+  d.at = near && !bin ? insertion(ev.clientX) : null;
   geom.gapAt = d.at?.slot ?? null;
   aim(near ? ev.clientX : null);
 }
@@ -626,6 +655,7 @@ async function release(cancel) {
   const d = dragging;
   dragging = null;
   invoke("dock_hold", { hold: false });
+  markDrop(null);
   suppressClick = true;
   setTimeout(() => (suppressClick = false));
   tip.hidden = true;
@@ -662,9 +692,10 @@ window.addEventListener("keydown", e => {
   if (e.key === "Escape" && dragging) release(true);
 });
 
-// ---- Downloads stack -----------------------------------------------------
+// ---- Stacks: Downloads, and any pinned folder ----------------------------
 const stackPopup = document.querySelector("#stackPopup");
 const folderArt = '<svg viewBox="0 0 48 48"><path d="M5 14a4 4 0 0 1 4-4h10l4 4h16a4 4 0 0 1 4 4v18a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4z" fill="#4aa8ff"/><path d="M5 19h38v17a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4z" fill="#6cbcff"/><path d="M24 22v11m-5-5 5 5 5-5" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+let shown = null; // { button, folder (null = Downloads), title, data }
 
 function paintStack(button) {
   const tile = button.querySelector(".tile");
@@ -682,27 +713,31 @@ function paintStack(button) {
 
 async function loadStack() {
   if (!options?.enabled || !options.downloads) return;
-  const next = await invoke("dock_downloads", { limit: 16 }).catch(() => null);
+  const next = await invoke("dock_stack", { folder: null, limit: 16 }).catch(() => null);
   if (!next) return;
   const same = next.files.map(f => f.path).join("\n") === stack.files.map(f => f.path).join("\n");
   stack = next;
   if (same) return;
   const button = bar.querySelector(".tile.stack")?.parentElement;
   if (button) paintStack(button);
-  if (!stackPopup.hidden) fillStack();
+  if (shown && !shown.folder) {
+    shown.data = stack;
+    fillStack();
+  }
 }
 
 function fillStack() {
+  const { title: name, data } = shown;
   const header = document.createElement("header");
   const title = document.createElement("b");
-  title.textContent = "Downloads";
+  title.textContent = name;
   const open = document.createElement("button");
   open.textContent = "Buka di Explorer";
-  open.onclick = () => { closeStack(); invoke("launch", { path: stack.folder, args: null }); };
+  open.onclick = () => { closeStack(); invoke("launch", { path: data.folder, args: null }); };
   header.append(title, open);
   const grid = document.createElement("div");
   grid.className = "grid";
-  for (const file of stack.files) {
+  for (const file of data.files) {
     const button = document.createElement("button");
     button.title = file.name;
     button.dataset.file = file.path;
@@ -710,36 +745,49 @@ function fillStack() {
     image.alt = "";
     image.draggable = false;
     if (file.icon) image.src = file.icon;
-    const name = document.createElement("span");
-    name.textContent = file.name;
-    button.append(image, name);
+    const label = document.createElement("span");
+    label.textContent = file.name;
+    button.append(image, label);
     button.onclick = () => { closeStack(); invoke("launch", { path: file.path, args: null }); };
     grid.append(button);
   }
-  if (!stack.files.length) grid.textContent = "Belum ada unduhan";
+  if (!data.files.length) grid.textContent = shown.folder ? "Folder ini kosong" : "Belum ada unduhan";
   stackPopup.replaceChildren(header, grid);
+  placeStack();
 }
 
-function toggleStack(button) {
-  if (!stackPopup.hidden) return closeStack();
-  reset();
-  fillStack();
-  stackPopup.hidden = false;
-  const r = button.getBoundingClientRect(), w = stackPopup.offsetWidth;
+function placeStack() {
+  if (!shown) return;
+  const r = shown.button.getBoundingClientRect(), w = stackPopup.offsetWidth;
   stackPopup.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2)) + "px";
   stackPopup.style.bottom = Math.ceil(innerHeight - bar.getBoundingClientRect().top + 10) + "px";
   const { x, y, width, height } = stackPopup.getBoundingClientRect();
   invoke("dock_popup", { rect: [x, y, width, height] });
-  loadStack();
+}
+
+// `folder` null: the Downloads stack.
+async function toggleStack(button, folder = null, title = "Downloads") {
+  if (shown?.button === button) return closeStack();
+  closeStack();
+  reset();
+  const data = folder
+    ? await invoke("dock_stack", { folder, limit: 24 }).catch(() => null)
+    : stack;
+  if (!data) return false;
+  shown = { button, folder, title, data };
+  stackPopup.hidden = false;
+  fillStack();
+  if (!folder) loadStack();
 }
 
 function closeStack() {
-  if (stackPopup.hidden) return;
+  if (!shown) return;
+  shown = null;
   stackPopup.hidden = true;
   invoke("dock_popup", { rect: null });
 }
 window.addEventListener("pointerdown", e => {
-  if (!e.target.closest("#stackPopup, .tile.stack, button:has(> .tile.stack)")) closeStack();
+  if (!e.target.closest("#stackPopup, [data-stack]")) closeStack();
 });
 window.addEventListener("blur", closeStack);
 window.addEventListener("keydown", e => { if (e.key === "Escape") closeStack(); });
@@ -804,11 +852,29 @@ window.oncontextmenu = async event => {
     ]);
   }
   const button = event.target.closest("button");
+  if (button?.querySelector(".tile.trash")) {
+    return popupMenu([
+      { text: "Buka", action: () => button.click() },
+      { item: "Separator" },
+      { text: "Kosongkan Recycle Bin…", enabled: binFull,
+        action: () => { invoke("empty_recycle_bin").then(loadBin); } },
+    ]);
+  }
   const path = button?.dataset.path;
-  const entries = [];
+  const entries = [], last = [];
   if (path) {
-    entries.push({ text: "Buka " + button.ariaLabel.replaceAll("&", "&&"), action: () => button.click() });
     const item = items[Number(button.dataset.index)];
+    // Like macOS: the app's windows first, Quit last.
+    const target = item.target;
+    const open = /\.exe$/i.test(target ?? "") ? await invoke("dock_windows", { target }).catch(() => []) : [];
+    for (const w of open.slice(0, 12)) {
+      const title = (w.title || button.ariaLabel).replaceAll("&", "&&");
+      entries.push({ text: title.length > 60 ? title.slice(0, 59) + "…" : title,
+        action: () => invoke("dock_window", { target, id: w.id }) });
+    }
+    if (open.length) entries.push({ item: "Separator" });
+    if (open.length) last.push({ item: "Separator" }, { text: "Keluar", action: () => invoke("dock_window", { target, id: null }) });
+    entries.push({ text: "Buka " + button.ariaLabel.replaceAll("&", "&&"), action: () => button.click() });
     entries.push({ text: "Buka baru", action: () => launch(item, button) });
     if (/^(?:[a-z]:[\\/]|\\\\)/i.test(path)) {
       entries.push({ text: "Buka lokasi file", action: () => invoke("search_open", { target: path, reveal: true }) });
@@ -821,13 +887,15 @@ window.oncontextmenu = async event => {
     entries.push({ item: "Separator" });
   }
   const hide = options.hideTaskbar;
+  if (!path) entries.push(...dockPrefs(), { item: "Separator" });
   entries.push(
     { text: "Cari aplikasi", action: () => invoke("dock_search") },
     { text: "Pengaturan Desk Island…", action: () => invoke("open_settings") },
     { text: "Task Manager", action: () => invoke("launch", { path: "taskmgr.exe", args: null }) },
     { item: "Separator" },
     { text: hide ? "Tampilkan taskbar Windows" : "Sembunyikan taskbar Windows",
-      action: () => invoke("hide_taskbar", { hide: !hide }) }
+      action: () => invoke("hide_taskbar", { hide: !hide }) },
+    ...last
   );
   const menu = await window.__TAURI__.menu.Menu.new({ items: entries });
   menuOpen = true;
@@ -838,6 +906,27 @@ window.oncontextmenu = async event => {
     await menu.close();
   }
 };
+// Change Dock settings from its menu; Settings, if open, follows along.
+async function setDock(patch) {
+  const saved = await invoke("get_settings");
+  saved.dock = { ...(saved.dock ?? {}), ...patch };
+  await invoke("save_settings", { settings: saved });
+}
+
+function dockPrefs() {
+  const choose = (field, choices) => choices.map(([value, text]) => ({
+    text, checked: options[field] === value, action: () => setDock({ [field]: value }) }));
+  return [
+    { text: "Pembesaran", checked: options.zoom > 100,
+      action: () => setDock({ zoom: options.zoom > 100 ? 100 : 160 }) },
+    { text: "Sembunyikan Dock otomatis", checked: options.autoHide,
+      action: () => setDock({ autoHide: !options.autoHide }) },
+    { text: "Posisi", items: choose("align", [["left", "Kiri"], ["center", "Tengah"], ["right", "Kanan"]]) },
+    { text: "Ukuran ikon", items: choose("size", [[40, "Kecil"], [48, "Sedang"], [60, "Besar"]]) },
+    { text: "Pengaturan Dock…", action: () => invoke("open_settings") },
+  ];
+}
+
 async function popupMenu(items) {
   const menu = await window.__TAURI__.menu.Menu.new({ items });
   menuOpen = true;
@@ -891,6 +980,7 @@ await listen("settings-changed", ({ payload }) => {
   if (!options.downloads) closeStack();
   loadStack();
   loadBadges();
+  loadBin();
   return load ? refresh() : rebuild();
 });
 options = readOptions(await invoke("get_settings"));
@@ -903,3 +993,5 @@ loadStack();
 loadBadges();
 setInterval(loadStack, 10000);
 setInterval(loadBadges, 3000);
+loadBin();
+setInterval(loadBin, 4000);

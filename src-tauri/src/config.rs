@@ -25,6 +25,8 @@ pub struct ShortcutView {
     path: String,
     args: Option<String>,
     icon: Option<String>,
+    /// Folders open as a stack in the Dock.
+    folder: bool,
 }
 
 pub fn config_dir(app: &AppHandle) -> PathBuf {
@@ -75,6 +77,7 @@ pub fn get_shortcuts(app: AppHandle, window: tauri::WebviewWindow) -> Vec<Shortc
                     crate::preview::resolve_link(&s.path)
                 } else { None },
                 icon: shell::icon_data_url(&s.path, size),
+                folder: std::path::Path::new(&s.path).is_dir(),
                 name: s.name,
                 path: s.path,
                 args: s.args,

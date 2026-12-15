@@ -30,6 +30,7 @@ windows = { version = "0.62", features = [
   "Win32_System_Memory",
   "Win32_System_Performance",
   "Win32_System_Power",
+  "Win32_System_Shutdown",
   "Storage_Streams",
   "Win32_Media_Audio",
   "Win32_Media_Audio_Endpoints",

@@ -393,6 +393,41 @@ pub fn preview_action(
     }
 }
 
+/// The windows of one app, for its right-click menu in the Dock.
+#[tauri::command]
+pub async fn dock_windows(window: WebviewWindow, target: String) -> Vec<Entry> {
+    if window.label() != "dock" || !target.to_ascii_lowercase().ends_with(".exe") {
+        return vec![];
+    }
+    tauri::async_runtime::spawn_blocking(move || windows_for(target))
+        .await
+        .unwrap_or_default()
+}
+
+/// Focus one window of `target`, or ask every window of it to close: the
+/// macOS "Quit". Windows are looked up again, so an id from a stale menu
+/// can never reach a window of another app.
+#[tauri::command]
+pub async fn dock_window(window: WebviewWindow, target: String, id: Option<isize>) -> usize {
+    if window.label() != "dock" || !target.to_ascii_lowercase().ends_with(".exe") {
+        return 0;
+    }
+    tauri::async_runtime::spawn_blocking(move || {
+        let entries = windows_for(target);
+        if let Some(id) = id {
+            let hwnd = entries.iter().find(|e| e.id == id).and_then(Entry::valid);
+            return usize::from(hwnd.is_some_and(focus));
+        }
+        entries
+            .iter()
+            .filter_map(Entry::valid)
+            .filter(|hwnd| unsafe { PostMessageW(Some(*hwnd), WM_CLOSE, WPARAM(0), LPARAM(0)).is_ok() })
+            .count()
+    })
+    .await
+    .unwrap_or(0)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -1,4 +1,5 @@
-//! The Downloads stack beside the Recycle Bin: the newest files first.
+//! Stacks in the Dock: Downloads beside the Recycle Bin, and any pinned
+//! folder. The newest files first.
 use std::{path::PathBuf, time::SystemTime};
 
 use serde::Serialize;
@@ -51,13 +52,17 @@ fn newest(entries: Vec<(SystemTime, PathBuf)>, limit: usize) -> Vec<PathBuf> {
     entries.into_iter().take(limit).map(|(_, p)| p).collect()
 }
 
+/// The newest entries of `folder`, or of Downloads when it is None.
 #[tauri::command]
-pub async fn dock_downloads(window: WebviewWindow, limit: usize) -> Option<Stack> {
+pub async fn dock_stack(window: WebviewWindow, folder: Option<String>, limit: usize) -> Option<Stack> {
     if window.label() != "dock" {
         return None;
     }
     tauri::async_runtime::spawn_blocking(move || {
-        let folder = downloads()?;
+        let folder = match folder {
+            Some(path) => Some(PathBuf::from(path)).filter(|p| p.is_dir())?,
+            None => downloads()?,
+        };
         let entries = std::fs::read_dir(&folder)
             .ok()?
             .filter_map(Result::ok)

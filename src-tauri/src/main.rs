@@ -9,6 +9,8 @@ mod daily;
 mod display;
 mod dock;
 mod stack;
+mod recycle;
+mod hotcorner;
 mod config;
 mod media;
 mod notif;
@@ -147,6 +149,7 @@ fn main() {
         .manage(state.clone())
         .manage(dock::Layout::default())
         .manage(dock::Overlay::default())
+        .manage(hotcorner::Actions::default())
         .manage(controls::Controls::default())
         .manage(preview::Previews::default())
         .manage(search_state.clone())
@@ -165,7 +168,13 @@ fn main() {
             config::dock_pin_link,
             config::dock_unpin_link,
             dock::dock_popup,
-            stack::dock_downloads,
+            stack::dock_stack,
+            preview::dock_windows,
+            preview::dock_window,
+            recycle::recycle,
+            recycle::recycle_bin_count,
+            recycle::empty_recycle_bin,
+            hotcorner::hot_corners,
             notif::notification_badges,
             dock::dock_search,
             controls::reveal_tray,
