@@ -210,3 +210,35 @@ nav button.drop-target .tile { filter: brightness(.6) drop-shadow(0 1px 1.5px #0
 :root[data-win-light] #stackPopup :is(.grid button, header button):hover { background: #0000000f }
 :root[data-win-light] #stackPopup header button { color: #0a6cff }
 @media (prefers-reduced-motion: reduce) { #stackPopup { animation: none } }
+
+/* ---- macOS-style menus (menu.js) ---- */
+.mac-menu {
+  position: fixed; z-index: 20; min-width: 190px; max-width: 320px; overflow-y: auto; scrollbar-width: none;
+  padding: 5px; border-radius: 10px; outline: none;
+  color: #ffffffeb; background: #2a2a2df5; border: .5px solid #ffffff2e;
+  box-shadow: 0 0 0 .5px #000000a6, inset 0 .5px 0 #ffffff1f, 0 10px 30px #00000073;
+  font: 13px/1 "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", sans-serif;
+  animation: menu-in .12s ease-out; user-select: none; cursor: default;
+}
+@keyframes menu-in { from { opacity: 0 } }
+.mac-menu [role^=menuitem] {
+  display: flex; align-items: center; height: 24px; padding: 0 10px 0 4px; border-radius: 5px;
+  white-space: nowrap;
+}
+.mac-menu .check { width: 18px; flex: none; text-align: center; font-size: 12px }
+.mac-menu .label { flex: 1; overflow: hidden; text-overflow: ellipsis; padding-right: 14px }
+.mac-menu .more { flex: none; font-size: 15px; opacity: .7; margin-top: -1px }
+.mac-menu .active { background: var(--win-accent, #0a64e0); color: #fff }
+.mac-menu .active .more { opacity: 1 }
+.mac-menu [aria-disabled=true] { color: #ffffff59 }
+.mac-menu hr { height: 1px; margin: 5px 10px; border: 0; background: #ffffff21 }
+/* The icon whose menu is open stays highlighted, as in the macOS Dock. */
+nav button.menu-open .tile { filter: brightness(.7) drop-shadow(0 1px 1.5px #0000004d) }
+:root[data-win-light] .mac-menu {
+  color: #000000d9; background: #f4f4f6f5; border-color: #0000001f;
+  box-shadow: 0 0 0 .5px #00000026, inset 0 .5px 0 #fff, 0 10px 30px #00000038;
+}
+:root[data-win-light] .mac-menu .active { color: #fff }
+:root[data-win-light] .mac-menu [aria-disabled=true] { color: #00000047 }
+:root[data-win-light] .mac-menu hr { background: #0000001a }
+@media (prefers-reduced-motion: reduce) { .mac-menu { animation: none } }

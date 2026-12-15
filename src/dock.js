@@ -40,6 +40,7 @@ import "./windows-theme.js";
 import { mergeSettings } from "./settings-defaults.js";
 import { clearPreview, leavePreview, preview, resumePreview } from "./preview.js";
 import { layoutControls } from "./controls.js";
+import { showMenu, closeMenu, menuShown } from "./menu.js";
 document.querySelector("#controlsToggle").addEventListener("click", reset);
 let items = [], pins = [], running = [], page = 0, options, errorTimer;
 let polling = false, menuOpen = false;
@@ -163,7 +164,8 @@ function zoneHas(x, y) {
 let inZone = false;
 function track(x, y, target) {
   if (dragging || !options?.enabled) return;
-  if (zoneHas(x, y) && !target?.closest?.("#previews, #stackPopup, #cornerClock, #controlsToggle")) {
+  if (zoneHas(x, y) && !menuShown()
+    && !target?.closest?.("#previews, #stackPopup, #cornerClock, #controlsToggle, .mac-menu")) {
     inZone = true;
     aim(x);
     const button = buttonAt(x);
@@ -761,8 +763,26 @@ function placeStack() {
   const r = shown.button.getBoundingClientRect(), w = stackPopup.offsetWidth;
   stackPopup.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2)) + "px";
   stackPopup.style.bottom = Math.ceil(innerHeight - bar.getBoundingClientRect().top + 10) + "px";
-  const { x, y, width, height } = stackPopup.getBoundingClientRect();
-  invoke("dock_popup", { rect: [x, y, width, height] });
+  syncPopup();
+}
+
+// The window takes clicks over the stack popup and any open menu (one
+// rectangle around both); everywhere else above the bar clicks go through.
+let menuRect = null;
+function syncPopup() {
+  const rects = [];
+  if (shown) {
+    const r = stackPopup.getBoundingClientRect();
+    rects.push([r.left, r.top, r.right, r.bottom]);
+  }
+  if (menuRect) {
+    const [x, y, w, h] = menuRect;
+    rects.push([x, y, x + w, y + h]);
+  }
+  if (!rects.length) return invoke("dock_popup", { rect: null });
+  const x = Math.min(...rects.map(r => r[0])), y = Math.min(...rects.map(r => r[1]));
+  const right = Math.max(...rects.map(r => r[2])), bottom = Math.max(...rects.map(r => r[3]));
+  invoke("dock_popup", { rect: [x, y, right - x, bottom - y] });
 }
 
 // `folder` null: the Downloads stack.
@@ -784,7 +804,7 @@ function closeStack() {
   if (!shown) return;
   shown = null;
   stackPopup.hidden = true;
-  invoke("dock_popup", { rect: null });
+  syncPopup();
 }
 window.addEventListener("pointerdown", e => {
   if (!e.target.closest("#stackPopup, [data-stack]")) closeStack();
@@ -838,74 +858,100 @@ function paintBadge(button) {
 window.addEventListener("pointermove", e => track(e.clientX, e.clientY, e.target));
 document.documentElement.addEventListener("pointerleave", () => track(-1, -1, null));
 window.onresize = render;
+// ---- Context menus (menu.js draws them the macOS way) -------------------
+// Above an element, centred, like a Dock icon's menu; or where the pointer is.
+const above = el => {
+  const r = (el.querySelector(".tile") ?? el).getBoundingClientRect();
+  return { x: r.left + r.width / 2, bottom: innerHeight - r.top + 8, center: true };
+};
+const atPointer = e => ({ x: e.clientX, bottom: innerHeight - e.clientY + 2 });
+
+let menuOwner = null;
+function popupMenu(items, anchor, owner = null) {
+  reset();
+  pointAt(null);
+  menuOpen = true;
+  menuOwner = owner;
+  owner?.classList.add("menu-open");
+  showMenu(items, anchor, {
+    onregion: rect => { menuRect = rect; syncPopup(); },
+    onclose: () => {
+      menuOpen = false;
+      menuOwner?.classList.remove("menu-open");
+      menuOwner = null;
+    },
+  });
+}
+
 window.oncontextmenu = async event => {
   event.preventDefault();
-  if (event.target.closest("#previews")) return;
-  reset();
-  if (event.target.closest("#controlsToggle")) return statusMenu();
+  if (event.target.closest("#previews, .mac-menu")) return;
+  const toggle = event.target.closest("#controlsToggle");
+  if (toggle) return popupMenu(statusItems(), above(toggle));
   const file = event.target.closest("#stackPopup [data-file]")?.dataset.file;
   if (event.target.closest("#stackPopup")) {
     if (!file) return;
     return popupMenu([
       { text: "Buka", action: () => { closeStack(); invoke("launch", { path: file, args: null }); } },
-      { text: "Tampilkan di folder", action: () => { closeStack(); invoke("search_open", { target: file, reveal: true }); } },
-    ]);
+      { text: "Tampilkan di Explorer", action: () => { closeStack(); invoke("search_open", { target: file, reveal: true }); } },
+    ], atPointer(event));
   }
-  const button = event.target.closest("button");
+  const button = event.target.closest("nav button");
   if (button?.querySelector(".tile.trash")) {
     return popupMenu([
       { text: "Buka", action: () => button.click() },
       { item: "Separator" },
       { text: "Kosongkan Recycle Bin…", enabled: binFull,
         action: () => { invoke("empty_recycle_bin").then(loadBin); } },
-    ]);
+    ], above(button), button);
   }
-  const path = button?.dataset.path;
-  const entries = [], last = [];
-  if (path) {
-    const item = items[Number(button.dataset.index)];
-    // Like macOS: the app's windows first, Quit last.
-    const target = item.target;
-    const open = /\.exe$/i.test(target ?? "") ? await invoke("dock_windows", { target }).catch(() => []) : [];
-    for (const w of open.slice(0, 12)) {
-      const title = (w.title || button.ariaLabel).replaceAll("&", "&&");
-      entries.push({ text: title.length > 60 ? title.slice(0, 59) + "…" : title,
-        action: () => invoke("dock_window", { target, id: w.id }) });
-    }
-    if (open.length) entries.push({ item: "Separator" });
-    if (open.length) last.push({ item: "Separator" }, { text: "Keluar", action: () => invoke("dock_window", { target, id: null }) });
-    entries.push({ text: "Buka " + button.ariaLabel.replaceAll("&", "&&"), action: () => button.click() });
-    entries.push({ text: "Buka baru", action: () => launch(item, button) });
-    if (/^(?:[a-z]:[\\/]|\\\\)/i.test(path)) {
-      entries.push({ text: "Buka lokasi file", action: () => invoke("search_open", { target: path, reveal: true }) });
-    }
-    if (item.temporary) {
-      entries.push({ text: "Simpan di Dock", action: () => pin([{ name: item.name, path: item.path }], pins.length) });
-    } else {
-      entries.push({ text: "Hapus dari Dock", action: () => unpin(Number(button.dataset.index)) });
-    }
-    entries.push({ item: "Separator" });
-  }
+  if (button?.dataset.path) return popupMenu(await appItems(button), above(button), button);
+  if (button) return; // search, stack, paging: nothing to offer
   const hide = options.hideTaskbar;
-  if (!path) entries.push(...dockPrefs(), { item: "Separator" });
-  entries.push(
-    { text: "Cari aplikasi", action: () => invoke("dock_search") },
-    { text: "Pengaturan Desk Island…", action: () => invoke("open_settings") },
-    { text: "Task Manager", action: () => invoke("launch", { path: "taskmgr.exe", args: null }) },
+  popupMenu([
+    ...dockPrefs(),
     { item: "Separator" },
+    { text: "Cari aplikasi", action: () => invoke("dock_search") },
+    { text: "Task Manager", action: () => invoke("launch", { path: "taskmgr.exe", args: null }) },
     { text: hide ? "Tampilkan taskbar Windows" : "Sembunyikan taskbar Windows",
       action: () => invoke("hide_taskbar", { hide: !hide }) },
-    ...last
-  );
-  const menu = await window.__TAURI__.menu.Menu.new({ items: entries });
-  menuOpen = true;
-  try {
-    await menu.popup();
-  } finally {
-    menuOpen = false;
-    await menu.close();
-  }
+    { item: "Separator" },
+    { text: "Pengaturan Desk Island…", action: () => invoke("open_settings") },
+  ], atPointer(event));
 };
+
+// An app icon's menu, laid out like macOS: its windows, Options, then
+// open or Quit.
+async function appItems(button) {
+  const item = items[Number(button.dataset.index)];
+  const path = item.path, target = item.target;
+  const open = /\.exe$/i.test(target ?? "") ? await invoke("dock_windows", { target }).catch(() => []) : [];
+  const entries = open.slice(0, 12).map(w => {
+    const title = w.title || button.ariaLabel;
+    return { text: title.length > 60 ? title.slice(0, 59) + "…" : title,
+      action: () => invoke("dock_window", { target, id: w.id }) };
+  });
+  if (entries.length) entries.push({ item: "Separator" });
+  const optionsMenu = [
+    item.temporary
+      ? { text: "Simpan di Dock", action: () => pin([{ name: item.name, path }], pins.length) }
+      : { text: "Hapus dari Dock", action: () => unpin(Number(button.dataset.index)) },
+  ];
+  if (/^(?:[a-z]:[\\/]|\\\\)/i.test(path)) {
+    optionsMenu.push({ text: "Tampilkan di Explorer", action: () => invoke("search_open", { target: path, reveal: true }) });
+  }
+  entries.push({ text: "Opsi", items: optionsMenu }, { item: "Separator" });
+  if (open.length) {
+    entries.push(
+      { text: "Buka jendela baru", action: () => launch(item, button) },
+      { text: "Keluar", action: () => invoke("dock_window", { target, id: null }) },
+    );
+  } else {
+    entries.push({ text: "Buka", action: () => button.click() });
+  }
+  return entries;
+}
+
 // Change Dock settings from its menu; Settings, if open, follows along.
 async function setDock(patch) {
   const saved = await invoke("get_settings");
@@ -927,20 +973,10 @@ function dockPrefs() {
   ];
 }
 
-async function popupMenu(items) {
-  const menu = await window.__TAURI__.menu.Menu.new({ items });
-  menuOpen = true;
-  try {
-    await menu.popup();
-  } finally {
-    menuOpen = false;
-    await menu.close();
-  }
-}
-async function statusMenu() {
+function statusItems() {
   const entries = [
     { text: "Pengaturan cepat (Win + A)", action: () => invoke("shell_flyout", { which: "quick" }) },
-    { text: "Notifikasi && kalender (Win + N)", action: () => invoke("shell_flyout", { which: "notifications" }) },
+    { text: "Notifikasi & kalender (Win + N)", action: () => invoke("shell_flyout", { which: "notifications" }) },
   ];
   if (options.hideTaskbar) {
     entries.push({ text: "Tampilkan tray Windows · 15 dtk", action: () => invoke("reveal_tray") });
@@ -950,14 +986,7 @@ async function statusMenu() {
     { text: "Pengaturan suara", action: () => invoke("launch", { path: "ms-settings:sound", args: null }) },
     { text: "Pengaturan jaringan", action: () => invoke("launch", { path: "ms-settings:network", args: null }) },
   );
-  const menu = await window.__TAURI__.menu.Menu.new({ items: entries });
-  menuOpen = true;
-  try {
-    await menu.popup();
-  } finally {
-    menuOpen = false;
-    await menu.close();
-  }
+  return entries;
 }
 await listen("shortcuts-changed", refresh);
 await listen("dock-pointer-in", ({ payload: [x, y] }) => {
@@ -969,7 +998,7 @@ await listen("dock-pointer-out", () => {
 });
 await listen("dock-visible", ({ payload }) => {
   bar.classList.toggle("away", !payload);
-  if (!payload) { pointAt(null); reset(); closeStack(); }
+  if (!payload) { pointAt(null); reset(); closeStack(); closeMenu(); }
 });
 await listen("settings-changed", ({ payload }) => {
   const next = readOptions(payload);
